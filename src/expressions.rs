@@ -1,6 +1,16 @@
 use symbolica::prelude::*;
 use thiserror::Error;
 
+/// The built-in mathematical constants made available to every expression:
+/// `pi`, `e`, and `phi` (the golden ratio).
+pub const fn default_constants() -> &'static [(&'static str, f64)] {
+    &[
+        ("pi", std::f64::consts::PI),
+        ("e", std::f64::consts::E),
+        ("phi", std::f64::consts::GOLDEN_RATIO),
+    ]
+}
+
 #[derive(Debug, Error)]
 pub enum ExpressionError {
     /// Numerical evaluation of a compiled expression failed.

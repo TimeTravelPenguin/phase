@@ -1,11 +1,12 @@
 use hashbrown::HashMap;
-use serde::{Deserialize, Serialize};
 use symbolica::prelude::*;
 use thiserror::Error;
 
 use crate::expressions::Function;
 
+mod domain;
 mod simd;
+pub use domain::{Domain, GridDomain, PolarDomain};
 pub use simd::ComplexSimd;
 
 #[derive(Debug, Error)]
@@ -18,34 +19,6 @@ pub enum EvaluationError {
     InvalidDomain(String),
     #[error("Invalid resolution: both dimensions must be nonzero")]
     InvalidResolution,
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-pub struct Domain {
-    real: (f64, f64),
-    imag: (f64, f64),
-}
-
-impl Domain {
-    pub fn new(real: (f64, f64), imag: (f64, f64)) -> Result<Self, EvaluationError> {
-        for (name, min, max) in [("real", real.0, real.1), ("imaginary", imag.0, imag.1)] {
-            if !min.is_finite() || !max.is_finite() || min >= max || !(max - min).is_finite() {
-                return Err(EvaluationError::InvalidDomain(format!(
-                    "{name} bounds must be finite, increasing, and have a finite span"
-                )));
-            }
-        }
-
-        Ok(Self { real, imag })
-    }
-
-    pub fn real(&self) -> (f64, f64) {
-        self.real
-    }
-
-    pub fn imag(&self) -> (f64, f64) {
-        self.imag
-    }
 }
 
 /// Compile an expression with substitutions and user-defined functions.
@@ -96,26 +69,58 @@ pub fn evaluate_batch(
     Ok(output[0])
 }
 
-/// Sample a single complex parameter over a closed rectangular domain.
+/// Evaluate an expression with one complex parameter at the supplied points.
+/// Results preserve the order of the input, including repeated points.
+pub fn evaluate_points(
+    evaluator: &mut ExpressionEvaluator<ComplexSimd>,
+    points: &[Complex<f64>],
+) -> Result<Vec<Complex<f64>>, EvaluationError> {
+    validate_single_parameter(evaluator)?;
+    evaluate_samples(evaluator, points.len(), |idx| points[idx])
+}
+
+/// Sample a single complex parameter over a closed Cartesian or polar domain.
 ///
-/// Resolution is `(width, height)`. Rows increase along the imaginary axis,
-/// columns along the real axis. Both endpoints are included when a dimension has
-/// at least two samples; a dimension of size one samples its lower bound.
+/// Cartesian resolution is `(real_count, imag_count)` with one row per imaginary
+/// coordinate. Polar resolution is `(radius_count, angle_count)` with one row
+/// per angle, in radians. Both endpoints are included when an axis has at least
+/// two samples. A single sample uses the lower bound.
 /// Non-finite expression results (for example at poles) are preserved.
 pub fn evaluate_expression(
     evaluator: &mut ExpressionEvaluator<ComplexSimd>,
-    domain: Domain,
+    domain: impl Into<GridDomain>,
     resolution: (usize, usize),
 ) -> Result<Vec<Vec<Complex<f64>>>, EvaluationError> {
-    let (real_min, real_max) = domain.real();
-    let (imag_min, imag_max) = domain.imag();
-
     let (width, height) = resolution;
 
     if width == 0 || height == 0 {
         return Err(EvaluationError::InvalidResolution);
     }
 
+    validate_single_parameter(evaluator)?;
+
+    match domain.into() {
+        GridDomain::Cartesian(domain) => evaluate_grid(
+            evaluator,
+            (domain.real(), domain.imag()),
+            resolution,
+            |imag| move |real| Complex::new(real, imag),
+        ),
+        GridDomain::Polar(domain) => evaluate_grid(
+            evaluator,
+            (domain.radius(), domain.angle()),
+            resolution,
+            |angle| {
+                let (sin, cos) = angle.sin_cos();
+                move |radius| Complex::new(radius * cos, radius * sin)
+            },
+        ),
+    }
+}
+
+fn validate_single_parameter(
+    evaluator: &ExpressionEvaluator<ComplexSimd>,
+) -> Result<(), EvaluationError> {
     if evaluator.get_input_len() != 1 {
         return Err(
             symbolica::evaluate::EvaluationError::InvalidParameterCount {
@@ -134,38 +139,62 @@ pub fn evaluate_expression(
         .into());
     }
 
-    let real_step = (real_max - real_min) / width.saturating_sub(1).max(1) as f64;
-    let imag_step = (imag_max - imag_min) / height.saturating_sub(1).max(1) as f64;
+    Ok(())
+}
+
+fn evaluate_grid<Row>(
+    evaluator: &mut ExpressionEvaluator<ComplexSimd>,
+    (column_bounds, row_bounds): ((f64, f64), (f64, f64)),
+    (width, height): (usize, usize),
+    row_at: impl Fn(f64) -> Row,
+) -> Result<Vec<Vec<Complex<f64>>>, EvaluationError>
+where
+    Row: Fn(f64) -> Complex<f64>,
+{
+    let column_at = axis_samples(column_bounds, width);
+    let row_coordinate = axis_samples(row_bounds, height);
     let mut results = Vec::with_capacity(height);
 
     for row_idx in 0..height {
-        let imag = if height > 1 && row_idx == height - 1 {
-            imag_max
-        } else {
-            imag_min + row_idx as f64 * imag_step
-        };
-
-        let mut row = Vec::with_capacity(width);
-
-        for batch_start in (0..width).step_by(4) {
-            let lane_count = (width - batch_start).min(4);
-            let points = std::array::from_fn(|lane_idx| {
-                // Repeat the last valid point in unused lanes of the final batch.
-                let col_idx = batch_start + lane_idx.min(lane_count - 1);
-                let real = if width > 1 && col_idx == width - 1 {
-                    real_max
-                } else {
-                    real_min + col_idx as f64 * real_step
-                };
-
-                Complex::new(real, imag)
-            });
-
-            let values = evaluate_batch(evaluator, &[ComplexSimd::from_array(points)])?;
-            row.extend_from_slice(&values.to_array()[..lane_count]);
-        }
-
+        let point_at = row_at(row_coordinate(row_idx));
+        let row = evaluate_samples(evaluator, width, |column_idx| {
+            point_at(column_at(column_idx))
+        })?;
         results.push(row);
+    }
+
+    Ok(results)
+}
+
+fn axis_samples((min, max): (f64, f64), count: usize) -> impl Fn(usize) -> f64 {
+    let step = (max - min) / (count - 1).max(1) as f64;
+    move |idx| {
+        if idx == 0 {
+            min
+        } else if idx == count - 1 {
+            max
+        } else {
+            min + idx as f64 * step
+        }
+    }
+}
+
+fn evaluate_samples(
+    evaluator: &mut ExpressionEvaluator<ComplexSimd>,
+    count: usize,
+    point_at: impl Fn(usize) -> Complex<f64>,
+) -> Result<Vec<Complex<f64>>, EvaluationError> {
+    let mut results = Vec::with_capacity(count);
+
+    for batch_start in (0..count).step_by(4) {
+        let lane_count = (count - batch_start).min(4);
+        let points = std::array::from_fn(|lane_idx| {
+            // Repeat the last valid point in unused lanes of the final batch.
+            point_at(batch_start + lane_idx.min(lane_count - 1))
+        });
+
+        let values = evaluate_batch(evaluator, &[ComplexSimd::from_array(points)])?;
+        results.extend_from_slice(&values.to_array()[..lane_count]);
     }
 
     Ok(results)
@@ -224,6 +253,51 @@ mod tests {
     }
 
     #[test]
+    fn polar_grid_samples_radii_per_angle() {
+        use std::f64::consts::{FRAC_PI_2, PI};
+
+        let mut evaluator = evaluator("z + 1i");
+        let domain = PolarDomain::new((0.0, 2.0), (0.0, PI)).unwrap();
+        let results = evaluate_expression(&mut evaluator, domain, (5, 3)).unwrap();
+        assert_eq!(results.len(), 3);
+
+        for (row, (cos, sin)) in results.iter().zip([(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)]) {
+            assert_eq!(row.len(), 5);
+
+            for (actual, radius) in row.iter().zip([0.0, 0.5, 1.0, 1.5, 2.0]) {
+                assert_complex_close(*actual, Complex::new(radius * cos, 1.0 + radius * sin));
+            }
+        }
+
+        let domain = PolarDomain::new((2.0, 3.0), (-FRAC_PI_2, FRAC_PI_2)).unwrap();
+        let single = evaluate_expression(&mut evaluator, domain, (1, 1)).unwrap();
+        assert_complex_close(single[0][0], Complex::new(0.0, -1.0));
+    }
+
+    #[test]
+    fn explicit_points_preserve_order_and_repeats_across_batches() {
+        let mut evaluator = evaluator("z^2");
+        let points = [
+            Complex::new(2.0, 1.0),
+            Complex::new(0.0, 1.0),
+            Complex::new(-3.0, 0.0),
+            Complex::new(1.0, -1.0),
+            Complex::new(2.0, 1.0),
+        ];
+        assert_eq!(
+            evaluate_points(&mut evaluator, &points).unwrap(),
+            [
+                Complex::new(3.0, 4.0),
+                Complex::new(-1.0, 0.0),
+                Complex::new(9.0, 0.0),
+                Complex::new(0.0, -2.0),
+                Complex::new(3.0, 4.0),
+            ]
+        );
+        assert!(evaluate_points(&mut evaluator, &[]).unwrap().is_empty());
+    }
+
+    #[test]
     fn domain_preserves_valid_bounds() {
         let domain = domain();
         assert_eq!(domain.real(), (-1.0, 2.0));
@@ -253,6 +327,21 @@ mod tests {
     }
 
     #[test]
+    fn polar_domain_rejects_invalid_radii_and_angles() {
+        for (radius, angle) in [
+            ((-1.0, 2.0), (0.0, 1.0)),
+            ((2.0, 1.0), (0.0, 1.0)),
+            ((0.0, 1.0), (2.0, 1.0)),
+            ((0.0, 1.0), (0.0, f64::INFINITY)),
+        ] {
+            assert!(matches!(
+                PolarDomain::new(radius, angle),
+                Err(EvaluationError::InvalidDomain(_))
+            ));
+        }
+    }
+
+    #[test]
     fn invalid_grid_inputs_return_errors() {
         let mut evaluator = evaluator("z");
 
@@ -272,6 +361,7 @@ mod tests {
         )
         .unwrap();
         assert!(evaluate_expression(&mut multiple, domain(), (2, 2)).is_err());
+        assert!(evaluate_points(&mut multiple, &[]).is_err());
         assert_eq!(
             evaluate_point(
                 &mut multiple,

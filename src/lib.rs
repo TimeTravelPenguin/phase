@@ -7,12 +7,18 @@ pub mod expressions;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
+// Re-export the `wasm` module for testing on non-wasm targets.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod wasm;
+
 #[derive(Debug, Error)]
 pub enum Error {
     #[error(transparent)]
     Codec(#[from] codec::CodecError),
     #[error(transparent)]
     Evaluation(#[from] evaluation::EvaluationError),
+    #[error(transparent)]
+    Expression(#[from] expressions::ExpressionError),
 }
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
