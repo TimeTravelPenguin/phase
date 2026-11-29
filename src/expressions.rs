@@ -3,8 +3,7 @@
 //! [`Expressions`] is the central type: it bundles the parsed expressions,
 //! their free parameters, any user-defined functions, and a table of constant
 //! replacements. Calling [`Expressions::evaluator`] folds the constants in and
-//! produces a [`symbolica`] [`ExpressionEvaluator`] that can be evaluated many
-//! times cheaply.
+//! produces a [`ExpressionEvaluator`] that can be evaluated many times cheaply.
 
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};

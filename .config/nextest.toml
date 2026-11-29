@@ -1,0 +1,3 @@
+[profile.default]
+# Native tests share Symbolica's single thread permit.
+test-threads = 1

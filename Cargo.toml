@@ -6,11 +6,15 @@ edition = "2024"
 [lib]
 crate-type = ["cdylib", "lib"]
 
+[[bin]]
+name = "phase-cli"
+path = "src/main.rs"
+
 [dependencies]
 ciborium = "0.2.2"
 hashbrown = { version = "0.17.2", features = ["serde"] }
 itertools = "0.15.0"
-peroxide = { version = "0.43.1", features = ["serde"] }
+# peroxide = { version = "0.43.1", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_bytes = "0.11.19"
 symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
@@ -19,6 +23,12 @@ wasm-minimal-protocol = "0.2.1"
 
 [dev-dependencies]
 serde_json = "1.0.154"
+
+[target.wasm32-unknown-unknown.dependencies]
+# ahash 0.8.15 enables getrandom 0.4's JavaScript backend on Wasm.
+# Keep Symbolica on the getrandom 0.3 backend provided by this plugin.
+ahash = { version = "=0.8.12", default-features = false }
+getrandom = { version = "0.3" }
 
 [profile.release]
 opt-level = "z"  # Optimize for size
