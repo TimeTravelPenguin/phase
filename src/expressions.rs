@@ -1,12 +1,3 @@
-//! Parsing symbolic input and compiling it into a reusable evaluator.
-//!
-//! [`Expressions`] is the central type: it bundles the parsed expressions,
-//! their free parameters, any user-defined functions, and a table of constant
-//! replacements. Calling [`Expressions::evaluator`] folds the constants in and
-//! produces a [`ExpressionEvaluator`] that can be evaluated many times cheaply.
-
-use hashbrown::HashMap;
-use serde::{Deserialize, Serialize};
 use symbolica::prelude::*;
 use thiserror::Error;
 
@@ -18,6 +9,13 @@ pub enum ExpressionError {
     /// An expression string could not be parsed into an [`Atom`](symbolica::atom::Atom).
     #[error("Parse error: Error parsing input: {0}")]
     Parse(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Function {
+    pub name: Symbol,
+    pub args: Vec<Symbol>,
+    pub body: Atom,
 }
 
 /// Parses each string in `exprs` into an [`Atom`], collecting into any

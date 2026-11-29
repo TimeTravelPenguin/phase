@@ -1,0 +1,68 @@
+vars: {
+  d2-config: {
+    layout-engine: tala
+  }
+}
+
+direction: right
+
+evaluator: Evaluator { 
+  direction: right 
+
+  info: |md
+    # Evaluator
+
+    An evaluator is a compiled expression that may optionally \
+    contain substitutions for variables and functions.
+
+    This approach allows for optimised and reusable evaluation \
+    of expressions, which is especially useful when evaluating the \
+    same expression multiple times with different inputs.
+  |
+
+  input: Expression Input { width: 250 }
+  expr_subs: Expression Substitutions { width: 250 }
+  func_subs: Function Substitutions { width: 250 }
+  compiled: Compile
+
+  input -> compiled
+  expr_subs -> compiled
+  func_subs -> compiled
+}
+
+grid: Grid Sampling {
+  direction: down 
+  near: evaluator
+
+  info: |md
+    # Grid Sampling
+
+    The evaluator is capable of evaluating the compiled \
+    expression over a grid of points.
+  |
+
+  apply_domain: 2D Output { width: 150 }
+  domain: Domain { width: 150 }
+
+  _.evaluator -> apply_domain
+  domain -> apply_domain
+}
+
+plain: Plain Evaluation {
+  direction: right
+  near: grid
+
+  info: |md
+    # Plain Evaluation
+
+    The evaluator is capable of evaluating the compiled \
+    expression at an individual point.
+  |
+
+  numeric_input: Numeric Input { width: 150 }
+  numeric_output: Numeric Output { width: 150 }
+
+  numeric_input -> numeric_output
+  _.evaluator -> numeric_output
+
+}

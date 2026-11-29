@@ -6,10 +6,6 @@ edition = "2024"
 [lib]
 crate-type = ["cdylib", "lib"]
 
-[[bin]]
-name = "phase-cli"
-path = "src/main.rs"
-
 [dependencies]
 ciborium = "0.2.2"
 hashbrown = { version = "0.17.2", features = ["serde"] }
@@ -20,6 +16,7 @@ serde_bytes = "0.11.19"
 symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
 thiserror = "2.0.21"
 wasm-minimal-protocol = "0.2.1"
+wide = "1.7.1"
 
 [dev-dependencies]
 serde_json = "1.0.154"

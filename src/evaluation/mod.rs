@@ -1,0 +1,444 @@
+use hashbrown::HashMap;
+use serde::{Deserialize, Serialize};
+use symbolica::prelude::*;
+use thiserror::Error;
+
+use crate::expressions::Function;
+
+mod simd;
+pub use simd::ComplexSimd;
+
+#[derive(Debug, Error)]
+pub enum EvaluationError {
+    /// Numerical evaluation of a compiled expression failed.
+    #[error("Evaluation error: {0}")]
+    Evaluation(#[from] symbolica::evaluate::EvaluationError),
+    /// The domain is invalid (e.g., the real or imaginary range is empty).
+    #[error("Invalid domain: {0}")]
+    InvalidDomain(String),
+    #[error("Invalid resolution: both dimensions must be nonzero")]
+    InvalidResolution,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub struct Domain {
+    real: (f64, f64),
+    imag: (f64, f64),
+}
+
+impl Domain {
+    pub fn new(real: (f64, f64), imag: (f64, f64)) -> Result<Self, EvaluationError> {
+        for (name, min, max) in [("real", real.0, real.1), ("imaginary", imag.0, imag.1)] {
+            if !min.is_finite() || !max.is_finite() || min >= max || !(max - min).is_finite() {
+                return Err(EvaluationError::InvalidDomain(format!(
+                    "{name} bounds must be finite, increasing, and have a finite span"
+                )));
+            }
+        }
+
+        Ok(Self { real, imag })
+    }
+
+    pub fn real(&self) -> (f64, f64) {
+        self.real
+    }
+
+    pub fn imag(&self) -> (f64, f64) {
+        self.imag
+    }
+}
+
+/// Compile an expression with substitutions and user-defined functions.
+///
+/// Coefficients are broadcast to four complex lanes. `ComplexSimd` supplies
+/// the local evaluation domain missing from Symbolica for `Complex<f64x4>`.
+pub fn build_evaluator(
+    expr: Atom,
+    params: &[Atom],
+    substitutions: HashMap<Atom, Atom>,
+    functions: &[Function],
+) -> Result<ExpressionEvaluator<ComplexSimd>, EvaluationError> {
+    let mut expr = expr;
+
+    for (param, substitution) in substitutions {
+        expr = expr.replace(param).with(substitution);
+    }
+
+    let mut evaluator = expr.evaluator(params);
+
+    for func in functions {
+        evaluator = evaluator.add_function(func.name, func.args.clone(), func.body.clone())?;
+    }
+
+    Ok(evaluator
+        .build()?
+        .map_coeff(&|coeff| ComplexSimd::splat(Complex::new(coeff.re.to_f64(), coeff.im.to_f64()))))
+}
+
+/// Evaluate one point, with values in the order supplied to `build_evaluator`.
+///
+/// Symbolica mutates its reusable evaluation workspace on each call.
+pub fn evaluate_point(
+    evaluator: &mut ExpressionEvaluator<ComplexSimd>,
+    params: &[Complex<f64>],
+) -> Result<Complex<f64>, EvaluationError> {
+    let params: Vec<_> = params.iter().copied().map(ComplexSimd::splat).collect();
+    Ok(evaluate_batch(evaluator, &params)?.to_array()[0])
+}
+
+/// Evaluate four independent points, with each parameter stored in four lanes.
+pub fn evaluate_batch(
+    evaluator: &mut ExpressionEvaluator<ComplexSimd>,
+    params: &[ComplexSimd],
+) -> Result<ComplexSimd, EvaluationError> {
+    let mut output = [ComplexSimd::default()];
+    evaluator.try_evaluate(params, &mut output)?;
+    Ok(output[0])
+}
+
+/// Sample a single complex parameter over a closed rectangular domain.
+///
+/// Resolution is `(width, height)`. Rows increase along the imaginary axis,
+/// columns along the real axis. Both endpoints are included when a dimension has
+/// at least two samples; a dimension of size one samples its lower bound.
+/// Non-finite expression results (for example at poles) are preserved.
+pub fn evaluate_expression(
+    evaluator: &mut ExpressionEvaluator<ComplexSimd>,
+    domain: Domain,
+    resolution: (usize, usize),
+) -> Result<Vec<Vec<Complex<f64>>>, EvaluationError> {
+    let (real_min, real_max) = domain.real();
+    let (imag_min, imag_max) = domain.imag();
+
+    let (width, height) = resolution;
+
+    if width == 0 || height == 0 {
+        return Err(EvaluationError::InvalidResolution);
+    }
+
+    if evaluator.get_input_len() != 1 {
+        return Err(
+            symbolica::evaluate::EvaluationError::InvalidParameterCount {
+                expected: evaluator.get_input_len(),
+                actual: 1,
+            }
+            .into(),
+        );
+    }
+
+    if evaluator.get_output_len() != 1 {
+        return Err(symbolica::evaluate::EvaluationError::InvalidOutputCount {
+            expected: evaluator.get_output_len(),
+            actual: 1,
+        }
+        .into());
+    }
+
+    let real_step = (real_max - real_min) / width.saturating_sub(1).max(1) as f64;
+    let imag_step = (imag_max - imag_min) / height.saturating_sub(1).max(1) as f64;
+    let mut results = Vec::with_capacity(height);
+
+    for row_idx in 0..height {
+        let imag = if height > 1 && row_idx == height - 1 {
+            imag_max
+        } else {
+            imag_min + row_idx as f64 * imag_step
+        };
+
+        let mut row = Vec::with_capacity(width);
+
+        for batch_start in (0..width).step_by(4) {
+            let lane_count = (width - batch_start).min(4);
+            let points = std::array::from_fn(|lane_idx| {
+                // Repeat the last valid point in unused lanes of the final batch.
+                let col_idx = batch_start + lane_idx.min(lane_count - 1);
+                let real = if width > 1 && col_idx == width - 1 {
+                    real_max
+                } else {
+                    real_min + col_idx as f64 * real_step
+                };
+
+                Complex::new(real, imag)
+            });
+
+            let values = evaluate_batch(evaluator, &[ComplexSimd::from_array(points)])?;
+            row.extend_from_slice(&values.to_array()[..lane_count]);
+        }
+
+        results.push(row);
+    }
+
+    Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn evaluator(expr: &str) -> ExpressionEvaluator<ComplexSimd> {
+        build_evaluator(parse!(expr), &[parse!("z")], HashMap::new(), &[]).unwrap()
+    }
+
+    fn domain() -> Domain {
+        Domain::new((-1.0, 2.0), (-2.0, 2.0)).unwrap()
+    }
+
+    #[test]
+    fn complex_coefficients_functions_and_substitutions() {
+        let functions = [Function {
+            name: symbol!("f"),
+            args: vec![symbol!("u")],
+            body: parse!("u^2 + 2*𝑖"),
+        }];
+
+        let mut evaluator = build_evaluator(
+            parse!("f(z) + a"),
+            &[parse!("z")],
+            HashMap::from([(parse!("a"), parse!("3 + 𝑖"))]),
+            &functions,
+        )
+        .unwrap();
+
+        let value = evaluate_point(&mut evaluator, &[Complex::new(1.0, 2.0)]).unwrap();
+        assert_eq!(value, Complex::new(0.0, 7.0));
+    }
+
+    #[test]
+    fn rectangular_grid_preserves_complex_values_and_can_be_reused() {
+        let mut evaluator = evaluator("z");
+        let results = evaluate_expression(&mut evaluator, domain(), (3, 2)).unwrap();
+        assert_eq!(results.len(), 2);
+        assert_eq!(
+            results[0],
+            vec![
+                Complex::new(-1.0, -2.0),
+                Complex::new(0.5, -2.0),
+                Complex::new(2.0, -2.0)
+            ]
+        );
+        assert_eq!(results[1][2], Complex::new(2.0, 2.0));
+        assert_eq!(
+            evaluate_expression(&mut evaluator, domain(), (1, 1)).unwrap(),
+            vec![vec![Complex::new(-1.0, -2.0)]]
+        );
+    }
+
+    #[test]
+    fn domain_preserves_valid_bounds() {
+        let domain = domain();
+        assert_eq!(domain.real(), (-1.0, 2.0));
+        assert_eq!(domain.imag(), (-2.0, 2.0));
+    }
+
+    #[test]
+    fn domain_rejects_invalid_bounds() {
+        let valid = domain();
+
+        for bounds in [
+            (0.0, 0.0),
+            (1.0, -1.0),
+            (f64::NAN, 1.0),
+            (0.0, f64::NAN),
+            (f64::NEG_INFINITY, 1.0),
+            (0.0, f64::INFINITY),
+            (-f64::MAX, f64::MAX),
+        ] {
+            for result in [
+                Domain::new(bounds, valid.imag()),
+                Domain::new(valid.real(), bounds),
+            ] {
+                assert!(matches!(result, Err(EvaluationError::InvalidDomain(_))));
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_grid_inputs_return_errors() {
+        let mut evaluator = evaluator("z");
+
+        for resolution in [(0, 2), (2, 0), (0, 0)] {
+            assert!(matches!(
+                evaluate_expression(&mut evaluator, domain(), resolution),
+                Err(EvaluationError::InvalidResolution)
+            ));
+        }
+
+        assert!(evaluate_point(&mut evaluator, &[]).is_err());
+        let mut multiple = build_evaluator(
+            parse!("z + w"),
+            &[parse!("z"), parse!("w")],
+            HashMap::new(),
+            &[],
+        )
+        .unwrap();
+        assert!(evaluate_expression(&mut multiple, domain(), (2, 2)).is_err());
+        assert_eq!(
+            evaluate_point(
+                &mut multiple,
+                &[Complex::new(1.0, 2.0), Complex::new(3.0, 4.0)]
+            )
+            .unwrap(),
+            Complex::new(4.0, 6.0)
+        );
+    }
+
+    #[test]
+    fn unknown_variables_fail_compilation() {
+        assert!(
+            build_evaluator(parse!("z + missing"), &[parse!("z")], HashMap::new(), &[]).is_err()
+        );
+    }
+
+    fn assert_complex_close(actual: Complex<f64>, expected: Complex<f64>) {
+        for (actual, expected) in [(actual.re, expected.re), (actual.im, expected.im)] {
+            if expected.is_nan() {
+                assert!(actual.is_nan());
+            } else if expected.is_infinite() {
+                assert_eq!(actual, expected);
+            } else {
+                assert!(
+                    (actual - expected).abs() <= 1e-12 * expected.abs().max(1.0),
+                    "actual {actual}, expected {expected}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn simd_batches_match_scalar_complex_evaluation() {
+        let points = [
+            Complex::new(-2.0, -0.5),
+            Complex::new(-0.2, 0.3),
+            Complex::new(0.7, -1.2),
+            Complex::new(2.0, 0.0),
+        ];
+
+        for expr in [
+            "z^5 + (2 + 3*𝑖)*z - 1",
+            "1/z + z^(-3)",
+            "exp(z) + sin(z) + cos(z) + tan(z)",
+            "log(z) + sqrt(z) + z^(1/3)",
+            "sinh(z) + cosh(z) + tanh(z)",
+            "asin(z) + acos(z) + asinh(z) + acosh(z) + atanh(z)",
+        ] {
+            let mut evaluator = evaluator(expr);
+            let mut scalar = evaluator.clone().map_coeff(&|coeff| coeff.to_array()[0]);
+            let actual = evaluate_batch(&mut evaluator, &[ComplexSimd::from_array(points)])
+                .unwrap()
+                .to_array();
+
+            for (point, actual) in points.into_iter().zip(actual) {
+                assert_complex_close(actual, scalar.evaluate_single(&[point]));
+            }
+        }
+    }
+
+    #[test]
+    fn simd_grid_handles_full_batches_tails_and_endpoints() {
+        let mut evaluator = evaluator("z^2 + 𝑖");
+
+        for width in 1..=9 {
+            let results = evaluate_expression(&mut evaluator, domain(), (width, 3)).unwrap();
+            assert_eq!(results.len(), 3);
+
+            for (row_idx, row) in results.iter().enumerate() {
+                assert_eq!(row.len(), width);
+
+                for (col_idx, actual) in row.iter().enumerate() {
+                    let real = -1.0 + 3.0 * col_idx as f64 / (width - 1).max(1) as f64;
+                    let imag = -2.0 + 2.0 * row_idx as f64;
+                    assert_complex_close(
+                        *actual,
+                        Complex::new(real * real - imag * imag, 2.0 * real * imag + 1.0),
+                    );
+                }
+            }
+        }
+
+        let mut identity = self::evaluator("z");
+        let domain = Domain::new((0.1, 0.9), (-0.7, 0.3)).unwrap();
+        let results = evaluate_expression(&mut identity, domain.clone(), (7, 5)).unwrap();
+        assert_eq!(
+            results[0][0],
+            Complex::new(domain.real().0, domain.imag().0)
+        );
+        assert_eq!(
+            results[4][6],
+            Complex::new(domain.real().1, domain.imag().1)
+        );
+    }
+
+    #[test]
+    fn simd_lanes_keep_branch_cuts_and_poles_independent() {
+        let points = [
+            Complex::new(-2.0, 0.0),
+            Complex::new(-2.0, -0.0),
+            Complex::new(0.0, 0.0),
+            Complex::new(1.0, 2.0),
+        ];
+
+        for expr in ["1/z", "sqrt(z)", "log(z)"] {
+            let mut evaluator = evaluator(expr);
+            let mut scalar = evaluator.clone().map_coeff(&|coeff| coeff.to_array()[0]);
+            let actual = evaluate_batch(&mut evaluator, &[ComplexSimd::from_array(points)])
+                .unwrap()
+                .to_array();
+
+            for (point, actual) in points.into_iter().zip(actual) {
+                assert_complex_close(actual, scalar.evaluate_single(&[point]));
+            }
+        }
+    }
+
+    #[test]
+    fn simd_division_preserves_extreme_ratios_and_other_lanes() {
+        let numerators = [
+            Complex::new(1e300, 1e300),
+            Complex::new(1e-300, -1e-300),
+            Complex::new(1.0, 2.0),
+            Complex::new(1e308, 1e308),
+        ];
+        let denominators = [
+            Complex::new(1e300, -1e300),
+            Complex::new(1e-300, 1e-300),
+            Complex::new(0.0, 0.0),
+            Complex::new(2.0, 2.0),
+        ];
+        let actual = (ComplexSimd::from_array(numerators) / ComplexSimd::from_array(denominators))
+            .to_array();
+
+        for idx in 0..4 {
+            assert_complex_close(actual[idx], numerators[idx] / denominators[idx]);
+        }
+    }
+
+    #[test]
+    fn simd_batch_supports_multiple_parameters() {
+        let mut evaluator = build_evaluator(
+            parse!("z + 𝑖*w"),
+            &[parse!("z"), parse!("w")],
+            HashMap::new(),
+            &[],
+        )
+        .unwrap();
+        let values = [
+            Complex::new(1.0, 2.0),
+            Complex::new(3.0, -4.0),
+            Complex::new(-2.0, 0.0),
+            Complex::new(0.0, 0.5),
+        ];
+        let actual = evaluate_batch(
+            &mut evaluator,
+            &[
+                ComplexSimd::from_array(values),
+                ComplexSimd::splat(Complex::new(2.0, 3.0)),
+            ],
+        )
+        .unwrap()
+        .to_array();
+
+        for (actual, value) in actual.into_iter().zip(values) {
+            assert_complex_close(actual, value + Complex::new(-3.0, 2.0));
+        }
+    }
+}

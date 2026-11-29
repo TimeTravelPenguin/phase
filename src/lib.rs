@@ -1,7 +1,19 @@
 use thiserror::Error;
 
 pub mod codec;
+pub mod evaluation;
 pub mod expressions;
+
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error(transparent)]
+    Codec(#[from] codec::CodecError),
+    #[error(transparent)]
+    Evaluation(#[from] evaluation::EvaluationError),
+}
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 #[unsafe(no_mangle)]
@@ -22,16 +34,4 @@ unsafe extern "Rust" fn __getrandom_v03_custom(
     }
 
     Ok(())
-}
-
-#[cfg(target_arch = "wasm32")]
-use wasm_minimal_protocol::initiate_protocol;
-
-#[cfg(target_arch = "wasm32")]
-initiate_protocol!();
-
-#[derive(Debug, Error)]
-pub enum Error {
-    #[error(transparent)]
-    Codec(#[from] codec::CodecError),
 }

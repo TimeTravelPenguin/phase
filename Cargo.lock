@@ -553,6 +553,7 @@ dependencies = [
  "symbolica",
  "thiserror",
  "wasm-minimal-protocol",
+ "wide 1.7.1",
 ]
 
 [[package]]
