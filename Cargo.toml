@@ -1,0 +1,28 @@
+[package]
+name = "phase"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+ciborium = "0.2.2"
+hashbrown = { version = "0.17.2", features = ["serde"] }
+itertools = "0.15.0"
+peroxide = { version = "0.43.1", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_bytes = "0.11.19"
+symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
+thiserror = "2.0.21"
+wasm-minimal-protocol = "0.2.1"
+
+[dev-dependencies]
+serde_json = "1.0.154"
+
+[profile.release]
+opt-level = "z"  # Optimize for size
+strip = true  # Strip symbols from binary
+lto = true  # Enable link-time optimization
+panic = "abort"  # Abort on panic
+codegen-units = 1  # Reduce number of codegen units to increase optimizations
