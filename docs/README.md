@@ -7,12 +7,19 @@ used by the documentation workflow:
 cargo +stable install mdbook --version 0.5.4 --locked
 ```
 
-Build the book or preview it locally:
+The recipes require just 1.54.0 or newer. Unstable recipe caching is enabled
+in the justfile. Build the book or preview it locally:
 
 ```sh
 just build-docs
 just serve-docs
 ```
+
+Both commands prepare `docs/theme/favicon.svg` from `assets/logo.svg` for mdBook
+to use as the site's favicon. Just caches this copy until the logo changes or
+the copied file is removed; the book build and preview server always run.
+The copied file and `.justcache/` are ignored by Git. The Pages workflow copies
+the logo before building.
 
 The generated site is written to `docs/book/` and is ignored by Git. Edit pages
 in `docs/src/` and register new chapters in `docs/src/SUMMARY.md`.

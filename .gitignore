@@ -1,3 +1,5 @@
 /target
+/.justcache/
 assets/*.pdf
 /docs/book/
+/docs/theme/favicon.svg
