@@ -1,0 +1,13 @@
+[book]
+title = "Phase"
+description = "Documentation for Phase, a Typst package for complex-valued function visualisation."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+site-url = "/phase/"
+git-repository-url = "https://github.com/TimeTravelPenguin/phase"
+edit-url-template = "https://github.com/TimeTravelPenguin/phase/edit/main/docs/{path}"
