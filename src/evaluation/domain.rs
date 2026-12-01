@@ -93,6 +93,7 @@ impl From<PolarDomain> for GridDomain {
 
 impl<'de> Deserialize<'de> for GridDomain {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // Select the coordinate fields first so invalid bounds retain their specific error.
         #[derive(Deserialize)]
         #[serde(untagged)]
         enum GridBounds {

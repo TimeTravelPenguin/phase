@@ -3,6 +3,10 @@ set unstable
 compile-wasm:
   cargo build-wasm
 
+bench *args:
+  cargo build-wasm --locked
+  python3 benchmarks/run.py {{args}}
+
 build-docs: _prepare-docs
   mdbook build docs
 
