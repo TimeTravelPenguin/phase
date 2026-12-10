@@ -85,6 +85,24 @@ fn rectangular_grid_preserves_complex_values_and_can_be_reused() {
 }
 
 #[test]
+fn streaming_stops_when_the_row_consumer_fails() {
+    let mut visited = 0;
+    let result = evaluate_rows(&mut evaluator("z"), domain(), (3, 3), |row| {
+        assert_eq!(row.len(), 3);
+        visited += 1;
+        if visited == 2 {
+            return Err(EvaluationError::NumericalOutputTooLarge);
+        }
+        Ok(())
+    });
+    assert!(matches!(
+        result,
+        Err(EvaluationError::NumericalOutputTooLarge)
+    ));
+    assert_eq!(visited, 2);
+}
+
+#[test]
 fn polar_grid_samples_radii_per_angle() {
     use std::f64::consts::{FRAC_PI_2, PI};
 

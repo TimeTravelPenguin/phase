@@ -1,5 +1,5 @@
 [alias]
-build-wasm = "build --release --lib --target wasm32-unknown-unknown"
+build-wasm = "build --release --package phase-wasm --lib --target wasm32-unknown-unknown"
 
 [env]
 # Symbolica's restricted runtime shares one thread permit across native tests.
@@ -7,5 +7,5 @@ build-wasm = "build --release --lib --target wasm32-unknown-unknown"
 RUST_TEST_THREADS = "1"
 
 [target.wasm32-unknown-unknown]
-# Typst plugins use the deterministic getrandom backend in src/wasm/random.rs.
+# Typst plugins use the deterministic getrandom backend in crates/wasm/src/random.rs.
 rustflags = ["--cfg", 'getrandom_backend="custom"']

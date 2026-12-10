@@ -35,7 +35,6 @@ pub fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, CodecError> {
 pub(crate) struct Encoder(Vec<u8>);
 
 impl Encoder {
-    #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn array(length: usize) -> Result<Self, CodecError> {
         let mut encoder = Self::default();
         ciborium_ll::Encoder::from(&mut encoder)

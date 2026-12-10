@@ -13,3 +13,24 @@ complex-valued functions.
 > Many parts of this README will either not work or will be out of date.
 
 ---
+
+## Rust workspace
+
+The Typst plugin and CLI both depend on `phase-core`.
+
+| Crate | Purpose |
+| --- | --- |
+| [`phase-core`](crates/core) | Parses expressions, samples complex functions and renders RGB8 phase portraits. |
+| [`phase-wasm`](crates/wasm) | Handles CBOR and exports `eval`, `eval_points` and `phase_rgb` to Typst. |
+| [`phase-cli`](crates/cli) | Command-line entry point. Currently prints the Phase version. |
+
+Run these commands from the repository root.
+
+```sh
+cargo test --workspace
+cargo build-wasm
+cargo run -p phase-cli
+```
+
+`cargo build-wasm` builds only the plugin and its dependencies. Typst loads
+the result from `target/wasm32-unknown-unknown/release/phase.wasm`.

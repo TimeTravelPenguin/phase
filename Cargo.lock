@@ -505,16 +505,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
-name = "phase"
+name = "phase-cli"
+version = "0.1.0"
+dependencies = [
+ "phase-core",
+]
+
+[[package]]
+name = "phase-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "symbolica",
+ "thiserror",
+]
+
+[[package]]
+name = "phase-wasm"
 version = "0.1.0"
 dependencies = [
  "ahash",
  "ciborium",
  "ciborium-ll",
  "getrandom",
+ "phase-core",
  "serde",
  "serde_json",
- "symbolica",
  "thiserror",
  "wasm-minimal-protocol",
 ]

@@ -1,6 +1,6 @@
 use symbolica::prelude::Complex;
 
-use super::{EvaluationError, Evaluator, GridDomain, GridSampler};
+use super::{EvaluationError, Evaluator, GridDomain, grid::GridSampler};
 
 /// Render a full-saturation, full-value HSV phase portrait as packed RGB8.
 /// Pixels run left to right, starting at the largest imaginary coordinate

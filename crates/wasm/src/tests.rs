@@ -1,12 +1,21 @@
+use phase_core::evaluation::{Domain, PolarDomain, evaluate_expression};
 use serde_json::{Value, json};
 
 use super::*;
 
 #[test]
-fn streamed_grid_matches_the_nested_cbor_encoding() {
-    use crate::evaluation::{Domain, PolarDomain, evaluate_expression};
-    use symbolica::parse;
+fn decoding_cbor_enforces_domain_invariants() {
+    let cartesian = codec::encode(&json!({ "real": [2.0, 1.0], "imag": [0.0, 1.0] })).unwrap();
+    let polar = codec::encode(&json!({ "radius": [-1.0, 2.0], "angle": [0.0, 1.0] })).unwrap();
 
+    assert!(codec::decode::<Domain>(&cartesian).is_err());
+    assert!(codec::decode::<PolarDomain>(&polar).is_err());
+    assert!(codec::decode::<GridDomain>(&cartesian).is_err());
+    assert!(codec::decode::<GridDomain>(&polar).is_err());
+}
+
+#[test]
+fn streamed_grid_matches_the_nested_cbor_encoding() {
     let z = codec::encode("z").unwrap();
     for domain in [
         GridDomain::from(Domain::new((-1.0, 1.0), (-1.0, 1.0)).unwrap()),
@@ -15,7 +24,8 @@ fn streamed_grid_matches_the_nested_cbor_encoding() {
         let encoded_domain = codec::encode(&domain).unwrap();
         for expr in ["1/z", "if(z, z^2, -1)"] {
             let func = codec::encode(expr).unwrap();
-            let mut evaluator = build_evaluator(parse!(expr), &[parse!("z")], &[], &[]).unwrap();
+            let mut evaluator =
+                build_evaluator(parse(expr).unwrap(), &[parse("z").unwrap()], &[], &[]).unwrap();
             // Cross both an eight-point batch and CBOR's array-header size boundaries.
             for size in [(1, 1), (19, 24), (3, 256)] {
                 let rows = evaluate_expression(&mut evaluator, domain.clone(), size).unwrap();
@@ -34,9 +44,7 @@ fn oversized_numeric_grid_returns_an_error_at_the_plugin_boundary() {
     let size = codec::encode(&(usize::MAX, 2)).unwrap();
     assert!(matches!(
         eval(&z, &z, &domain, &size),
-        Err(Error::Evaluation(
-            crate::evaluation::EvaluationError::NumericalOutputTooLarge
-        ))
+        Err(Error::Evaluation(EvaluationError::NumericalOutputTooLarge))
     ));
 }
 
@@ -106,15 +114,11 @@ fn portrait_binding_returns_rgb_pixels_in_image_order() {
     assert_eq!(render(&polar, (1, 2)).unwrap(), [128, 255, 0, 255, 0, 0]);
     assert!(matches!(
         render(&cartesian, (0, 1)),
-        Err(crate::Error::Evaluation(
-            crate::evaluation::EvaluationError::InvalidResolution
-        ))
+        Err(Error::Evaluation(EvaluationError::InvalidResolution))
     ));
     assert!(matches!(
         render(&cartesian, (usize::MAX, 2)),
-        Err(crate::Error::Evaluation(
-            crate::evaluation::EvaluationError::ImageTooLarge
-        ))
+        Err(Error::Evaluation(EvaluationError::ImageTooLarge))
     ));
 }
 
@@ -126,6 +130,6 @@ fn malformed_expression_returns_an_error() {
 
     assert!(matches!(
         eval_points(&malformed, &param, &points),
-        Err(crate::Error::Expression(ExpressionError::Parse(_)))
+        Err(Error::Expression(ExpressionError::Parse(_)))
     ));
 }

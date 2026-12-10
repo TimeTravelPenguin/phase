@@ -12,8 +12,7 @@ mod grid;
 mod portrait;
 pub use batch::{BATCH_SIZE, ComplexBatch};
 pub use domain::{Domain, GridDomain, PolarDomain};
-pub(crate) use grid::GridSampler;
-pub use grid::evaluate_expression;
+pub use grid::{evaluate_expression, evaluate_rows};
 pub use portrait::render_phase_rgb;
 
 #[derive(Debug, Error)]
@@ -129,8 +128,9 @@ pub fn evaluate_points(
     evaluate_coordinates(evaluator, points)
 }
 
-// The plugin receives coordinate pairs, while Rust callers supply complex values.
-pub(crate) fn evaluate_coordinates<T: Copy + Into<Complex<f64>>>(
+/// Like [`evaluate_points`], accepting coordinate pairs or complex numbers
+/// without allocating a separate input buffer.
+pub fn evaluate_coordinates<T: Copy + Into<Complex<f64>>>(
     evaluator: &mut Evaluator,
     points: &[T],
 ) -> Result<Vec<Complex<f64>>, EvaluationError> {

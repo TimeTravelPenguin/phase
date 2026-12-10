@@ -29,7 +29,25 @@ pub fn evaluate_expression(
     Ok(rows)
 }
 
-pub(crate) struct GridSampler<'a> {
+/// Sample the same grid as [`evaluate_expression`], reusing one row of storage.
+/// Rows arrive in increasing imaginary coordinate or angle order. Returning
+/// an error from `visit` stops sampling immediately.
+pub fn evaluate_rows<E: From<EvaluationError>>(
+    evaluator: &mut Evaluator,
+    domain: impl Into<GridDomain>,
+    resolution: (usize, usize),
+    mut visit: impl FnMut(&[Complex<f64>]) -> Result<(), E>,
+) -> Result<(), E> {
+    let mut grid = GridSampler::numerical(evaluator, domain.into(), resolution)?;
+    let mut row = Vec::new();
+    for index in 0..resolution.1 {
+        grid.fill_row(index, &mut row)?;
+        visit(&row)?;
+    }
+    Ok(())
+}
+
+pub(super) struct GridSampler<'a> {
     evaluator: &'a mut Evaluator,
     columns: Axis,
     rows: Axis,
@@ -42,7 +60,7 @@ enum Coordinates {
 }
 
 impl<'a> GridSampler<'a> {
-    pub(crate) fn new(
+    pub(super) fn new(
         evaluator: &'a mut Evaluator,
         domain: GridDomain,
         (width, height): (usize, usize),
@@ -63,7 +81,7 @@ impl<'a> GridSampler<'a> {
         })
     }
 
-    pub(crate) fn numerical(
+    fn numerical(
         evaluator: &'a mut Evaluator,
         domain: GridDomain,
         resolution: (usize, usize),
@@ -78,7 +96,7 @@ impl<'a> GridSampler<'a> {
     }
 
     /// Replace the contents of a numerical row, reusing its allocation.
-    pub(crate) fn fill_row(
+    fn fill_row(
         &mut self,
         index: usize,
         output: &mut Vec<Complex<f64>>,

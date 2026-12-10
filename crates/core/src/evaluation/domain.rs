@@ -134,22 +134,3 @@ fn validate_bounds(name: &str, (min, max): (f64, f64)) -> Result<(), EvaluationE
 
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::codec;
-
-    #[test]
-    fn decoding_cbor_enforces_domain_invariants() {
-        let cartesian = codec::encode(&json!({ "real": [2.0, 1.0], "imag": [0.0, 1.0] })).unwrap();
-        let polar = codec::encode(&json!({ "radius": [-1.0, 2.0], "angle": [0.0, 1.0] })).unwrap();
-
-        assert!(codec::decode::<Domain>(&cartesian).is_err());
-        assert!(codec::decode::<PolarDomain>(&polar).is_err());
-        assert!(codec::decode::<GridDomain>(&cartesian).is_err());
-        assert!(codec::decode::<GridDomain>(&polar).is_err());
-    }
-}

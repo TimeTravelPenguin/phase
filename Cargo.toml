@@ -1,30 +1,15 @@
-[package]
-name = "phase"
+[workspace]
+members = ["crates/core", "crates/wasm", "crates/cli"]
+resolver = "3"
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
 
-[lib]
-crate-type = ["cdylib", "lib"]
-
-[dependencies]
-ciborium = "0.2.2"
+[workspace.dependencies]
+phase-core = { path = "crates/core" }
 serde = { version = "1.0.229", features = ["derive"] }
-symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
 thiserror = "2.0.21"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-ciborium-ll = "0.2.2"
-wasm-minimal-protocol = "0.2.1"
-
-[dev-dependencies]
-ciborium-ll = "0.2.2"
-serde_json = "1.0.154"
-
-[target.wasm32-unknown-unknown.dependencies]
-# ahash 0.8.15 enables getrandom 0.4's JavaScript backend on Wasm.
-# Keep Symbolica on the getrandom 0.3 backend provided by this plugin.
-ahash = { version = "=0.8.12", default-features = false }
-getrandom = "0.3"
 
 [profile.release]
 opt-level = "z"
@@ -35,7 +20,10 @@ codegen-units = 1
 
 # Sampling, rendering and CBOR encoding dominate the plugin benchmarks.
 # Size optimization for the remaining dependencies keeps the Wasm small.
-[profile.release.package.phase]
+[profile.release.package.phase-core]
+opt-level = 3
+
+[profile.release.package.phase-wasm]
 opt-level = 3
 
 [profile.release.package.ciborium]

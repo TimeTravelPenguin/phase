@@ -1,14 +1,13 @@
 //! Typst plugin exports for numerical sampling and RGB8 phase portraits.
 
-use symbolica::prelude::{Atom, try_parse};
-
-use crate::{
-    Error, codec,
+use phase_core::{
     evaluation::{
-        Evaluator, GridDomain, GridSampler, build_evaluator, evaluate_coordinates, render_phase_rgb,
+        EvaluationError, Evaluator, GridDomain, build_evaluator, evaluate_coordinates,
+        evaluate_rows, render_phase_rgb,
     },
-    expressions::ExpressionError,
+    expressions::{ExpressionError, parse},
 };
+use thiserror::Error;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_minimal_protocol::{initiate_protocol, wasm_func};
@@ -16,8 +15,20 @@ use wasm_minimal_protocol::{initiate_protocol, wasm_func};
 #[cfg(target_arch = "wasm32")]
 initiate_protocol!();
 
+mod codec;
+
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod random;
+
+#[derive(Debug, Error)]
+pub enum Error {
+    #[error(transparent)]
+    Codec(#[from] codec::CodecError),
+    #[error(transparent)]
+    Evaluation(#[from] EvaluationError),
+    #[error(transparent)]
+    Expression(#[from] ExpressionError),
+}
 
 /// Evaluate an expression on a Cartesian or polar grid.
 ///
@@ -34,18 +45,14 @@ pub fn eval(
     resolution: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let domain: GridDomain = codec::decode(domain)?;
-    let resolution = codec::decode(resolution)?;
+    let resolution: (usize, usize) = codec::decode(resolution)?;
     let mut evaluator = decode_evaluator(func, params)?;
-    let mut grid = GridSampler::numerical(&mut evaluator, domain, resolution)?;
 
     // The outer array has a known length. Encode each row as soon as it is ready.
-    let (_, height) = resolution;
-    let mut encoder = codec::Encoder::array(height)?;
-    let mut row = Vec::new();
-    for index in 0..height {
-        grid.fill_row(index, &mut row)?;
-        encoder.push(&row)?;
-    }
+    let mut encoder = codec::Encoder::array(resolution.1)?;
+    evaluate_rows(&mut evaluator, domain, resolution, |row| {
+        encoder.push(row).map_err(Error::from)
+    })?;
     Ok(encoder.into_bytes())
 }
 
@@ -77,14 +84,9 @@ pub fn eval_points(func: &[u8], params: &[u8], points: &[u8]) -> Result<Vec<u8>,
     Ok(codec::encode(&values)?)
 }
 
-fn decode_atom(bytes: &[u8]) -> Result<Atom, Error> {
-    let source: String = codec::decode(bytes)?;
-    Ok(try_parse!(source).map_err(ExpressionError::Parse)?)
-}
-
 fn decode_evaluator(func: &[u8], param: &[u8]) -> Result<Evaluator, Error> {
-    let expression = decode_atom(func)?;
-    let parameter = decode_atom(param)?;
+    let expression = parse(&codec::decode::<String>(func)?)?;
+    let parameter = parse(&codec::decode::<String>(param)?)?;
     Ok(build_evaluator(expression, &[parameter], &[], &[])?)
 }
 

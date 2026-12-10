@@ -1,4 +1,4 @@
-use symbolica::prelude::{Atom, Symbol};
+use symbolica::prelude::{Atom, Symbol, try_parse};
 use thiserror::Error;
 
 /// The floating-point values of `pi`, `e`, and `phi` (the golden ratio).
@@ -18,6 +18,11 @@ pub enum ExpressionError {
     /// An expression string could not be parsed into an [`Atom`].
     #[error("Parse error: Error parsing input: {0}")]
     Parse(String),
+}
+
+/// Parse an expression or parameter name using Symbolica's syntax.
+pub fn parse(source: &str) -> Result<Atom, ExpressionError> {
+    try_parse!(source).map_err(ExpressionError::Parse)
 }
 
 /// A named function and the formal parameters used in its symbolic body.

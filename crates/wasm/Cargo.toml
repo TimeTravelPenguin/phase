@@ -1,0 +1,28 @@
+[package]
+name = "phase-wasm"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+# Keep the plugin filename used by Typst documents.
+name = "phase"
+crate-type = ["cdylib"]
+
+[dependencies]
+ciborium = "0.2.2"
+ciborium-ll = "0.2.2"
+phase-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-minimal-protocol = "0.2.1"
+
+[target.wasm32-unknown-unknown.dependencies]
+# ahash 0.8.15 enables getrandom 0.4's JavaScript backend on Wasm.
+# Keep Symbolica on the getrandom 0.3 backend provided by this plugin.
+ahash = { version = "=0.8.12", default-features = false }
+getrandom = "0.3"
+
+[dev-dependencies]
+serde_json = "1.0.154"
