@@ -1,0 +1,9 @@
+/* Use the theme's foreground color for math */
+.typst-doc {
+  color: var(--fg);
+}
+
+.typst-display {
+  display: block flex;
+  justify-content: center;
+}

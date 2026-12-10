@@ -11,3 +11,21 @@ build-dir = "book"
 site-url = "/phase/"
 git-repository-url = "https://github.com/TimeTravelPenguin/phase"
 edit-url-template = "https://github.com/TimeTravelPenguin/phase/edit/main/docs/{path}"
+additional-css = ["css/typst.css"]
+
+[preprocessor.typst-math]
+html_math = true
+cache = ".typst-cache"
+preamble = """
+#set page(width: auto, height: auto, margin: 0.5em, fill: none)
+#import "@preview/lilaq:0.6.0" as lq
+#import "@preview/physica:0.9.7": *
+#show: lq.theme.moon
+#show: lq.theme.schoolbook
+#show figure: it => align(center, 
+  block(
+    inset: (x: 1cm, y: 0.5cm),
+    it,
+  )
+)
+"""

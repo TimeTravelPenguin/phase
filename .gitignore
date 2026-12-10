@@ -3,3 +3,4 @@
 assets/*.pdf
 /docs/book/
 /docs/theme/favicon.svg
+docs/.typst-cache
