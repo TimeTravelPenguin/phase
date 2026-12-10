@@ -9,6 +9,8 @@ edition = "2024"
 [workspace.dependencies]
 phase-core = { path = "crates/core" }
 serde = { version = "1.0.229", features = ["derive"] }
+# Symbolica's wasm feature selects portable numeric backends on both targets.
+symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
 thiserror = "2.0.21"
 
 [profile.release]

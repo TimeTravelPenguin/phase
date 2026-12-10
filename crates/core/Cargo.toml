@@ -5,6 +5,5 @@ edition.workspace = true
 
 [dependencies]
 serde.workspace = true
-# Symbolica's wasm feature selects portable numeric backends on both targets.
-symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
+symbolica.workspace = true
 thiserror.workspace = true

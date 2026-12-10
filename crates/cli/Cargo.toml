@@ -4,4 +4,10 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+clap = { version = "4.6.9", features = ["derive"] }
+dotenvy = "0.15.7"
 phase-core.workspace = true
+symbolica.workspace = true
+
+[dev-dependencies]
+tempfile = { version = "3.27.0", default-features = false }
