@@ -88,3 +88,37 @@ fn rendering_one_row_does_not_require_the_whole_image_to_fit() {
     .unwrap();
     assert_eq!(row, [128, 0, 255]);
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn native_stream_matches_full_render_with_explicit_and_automatic_thread_limits() {
+    use std::num::NonZeroUsize;
+
+    use phase_core::execution::stream_phase_rgb;
+    use symbolica::license::LicenseManager;
+
+    for (domain, expr) in [
+        (
+            GridDomain::from(Domain::new((-1.0, 1.0), (-2.0, 2.0)).unwrap()),
+            "1/z",
+        ),
+        (
+            GridDomain::from(PolarDomain::new((0.0, 2.0), (-1.0, 1.0)).unwrap()),
+            "if(z, z^2, -1)",
+        ),
+    ] {
+        // Multiple strips, partial batches and an odd final row count.
+        let size = (257, 347);
+        let grid = Grid::new(domain.clone(), size).unwrap();
+        let mut evaluator = compile(expr);
+        let expected = render_phase_rgb(&mut evaluator, domain, size).unwrap();
+        for threads in [NonZeroUsize::new(1), NonZeroUsize::new(4), None] {
+            let mut actual = Vec::new();
+            let used = stream_phase_rgb(&mut evaluator, &grid, threads, &mut actual).unwrap();
+            let available = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+            let limit = threads.unwrap_or(available).min(available).get();
+            assert_eq!(used, LicenseManager::max_threads(limit.min(3)));
+            assert_eq!(actual, expected);
+        }
+    }
+}

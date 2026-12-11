@@ -105,3 +105,30 @@ fn help_and_version_skip_license_activation() {
         );
     }
 }
+
+#[test]
+fn render_activates_the_license_before_parsing_the_expression() {
+    for args in [
+        [
+            "--license",
+            "S-private",
+            "render",
+            "z + (",
+            "-o",
+            "plot.png",
+        ],
+        [
+            "render",
+            "z + (",
+            "-o",
+            "plot.png",
+            "--license",
+            "S-private",
+        ],
+    ] {
+        assert_error(
+            run(&args, None, None),
+            "could not activate the Symbolica license from --license",
+        );
+    }
+}

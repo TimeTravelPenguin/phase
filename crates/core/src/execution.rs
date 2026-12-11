@@ -7,6 +7,11 @@ use crate::{
     sampling::{Grid, GridDomain},
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
+#[cfg(not(target_arch = "wasm32"))]
+pub use native::{StreamError, stream_phase_rgb};
+
 /// Sample a single complex parameter over a closed Cartesian or polar domain.
 ///
 /// Cartesian resolution is `(real_count, imag_count)`, with one row per imaginary
