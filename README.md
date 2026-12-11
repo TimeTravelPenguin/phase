@@ -22,7 +22,7 @@ The Typst plugin and CLI both depend on `phase-core`.
 | --- | --- |
 | [`phase-core`](crates/core) | Parses expressions, samples complex functions and renders RGB8 phase portraits. |
 | [`phase-wasm`](crates/wasm) | Handles CBOR and exports `eval`, `eval_points` and `phase_rgb` to Typst. |
-| [`phase-cli`](crates/cli) | Prints the Phase version and checks the Symbolica license. |
+| [`phase-cli`](crates/cli) | Renders phase portraits to PNG and checks the Symbolica license. |
 
 Run these commands from the repository root.
 
@@ -34,6 +34,41 @@ cargo run -p phase-cli
 
 `cargo build-wasm` builds only the plugin and its dependencies. Typst loads
 the result from `target/wasm32-unknown-unknown/release/phase.wasm`.
+
+### Render a portrait from the CLI
+
+Build the native release binary and render a 4096 × 4096 portrait.
+
+```sh
+cargo build --release -p phase-cli
+target/release/phase-cli render '(z^3 + 1) / (z^3 - 1)' --width 4096 -o portrait.png
+```
+
+Include the saved image in Typst with `#image("portrait.png", width: 10cm)`.
+Subsequent document compiles can reuse the PNG. Run the render command again
+with `--force` to replace an existing file after the new PNG finishes writing.
+
+The default grid is 600 × 600 with both axes spanning `[-1.5, 1.5]`. The height
+defaults to the width. Use `--parameter` to change the complex variable from `z`.
+
+```sh
+target/release/phase-cli render 'exp(w)' --parameter w --width 2400 --height 1600 \
+    --real -3 3 --imag -2 2 -o exponential.png
+
+target/release/phase-cli render 'z^2 - 1' --width 2048 \
+    --radius 0 2 --angle -3.141592653589793 3.141592653589793 -o polar.png
+```
+
+Either `--radius` or `--angle` selects a polar grid. Radius increases from left
+to right and angle in radians increases from bottom to top. The default polar
+bounds are `[0, 1.5]` and `[-π, π]`. Each axis includes its endpoints. An axis
+with one pixel uses its lower bound.
+
+Phase streams full-width strips into a lossless RGB8 PNG. Each rendering thread
+reuses one strip buffer of up to 128 KiB, or one row if it is wider. The CLI
+reports the number of rendering threads used. It respects the available CPUs,
+the number of strips and Symbolica's thread limit. Use `--threads 4` to request
+at most four workers or `--threads 1` to render on the calling thread.
 
 ### Symbolica license for the CLI
 

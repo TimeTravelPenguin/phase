@@ -2,15 +2,117 @@
 
 Phase evaluates ordinary expressions eight points at a time using separate `[f64; 8]` arrays for the real and imaginary components. Expressions with `if` evaluate one point at a time so each point can take its own branch. The choice of layout is documented in the [non-SIMD comparison](non-simd.md).
 
-## Benchmark the current release
+Native release builds use optimisation level 3 throughout. Use `cargo build-wasm`
+for the Typst plugin. It keeps Phase and the CBOR encoder at level 3, optimises
+other dependencies for size and writes the plugin to the usual release path.
+
+## Native core
+
+```sh
+just bench-native
+just bench-native 600 20 > native-600.csv
+just bench-native 2048 10 > native-2048.csv
+```
+
+The arguments are the side length of a square grid and the number of trials.
+The defaults are 600 and 5. The benchmark runs in one native process on one
+thread. It covers rational, polynomial, transcendental and conditional
+expressions on Cartesian and polar grids.
+
+| Stage | Timed work |
+| --- | --- |
+| `compile` | Parse the expression and parameter, build the evaluator and map its coefficients. This stage has no grid. |
+| `grid` | Sample numerical rows, reusing a single row allocation. |
+| `rgb` | Sample and colour a complete RGB8 image, including buffer allocation. |
+
+Each case gets one untimed warm-up. Both grid stages reuse a compiled evaluator.
+The CSV contains the median, sample standard deviation, millions of samples per
+second at the median and every trial in milliseconds. A single trial leaves the
+standard deviation blank. The RGB path colours batches directly, so subtracting
+the grid time from the RGB time does not isolate colour conversion.
+
+Use these timings to compare native builds. The Typst measurements below also
+include process startup, Wasm loading and document export.
+
+## Native PNG output
+
+The release CLI rendered `(z^3 + 1) / (z^3 - 1)` on the default Cartesian
+domain with one rendering thread on macOS arm64. Each size received one
+warm-up followed by three fresh processes. Wall time includes process startup,
+compilation of the expression, sampling, PNG encoding and file replacement.
+Peak RSS covers the entire CLI process, measured with `wait4`.
+
+| Size | Wall times (ms) | Median (ms) | Sample SD (ms) | Median peak RSS (MiB) | Full RGB8 size (MiB) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 600² | 11.234, 11.058, 11.353 | 11.23 | 0.15 | 12.98 | 1.03 |
+| 4096² | 307.464, 307.017, 313.951 | 307.46 | 3.88 | 13.05 | 48 |
+| 8192² | 1122.522, 1114.930, 1126.515 | 1122.52 | 5.89 | 13.08 | 192 |
+
+Streaming kept peak RSS close to 13 MiB across these sizes. The measurements
+used restricted mode. To measure parallel scaling on a licensed machine, compare
+`--threads 1` with higher limits at a fixed size and record the actual thread
+count printed by the CLI. The decoded 600² PNG matched the Typst plugin's RGB
+bytes, as did the 19 × 13 polar conditional and 9 × 3 pole fixtures.
+
+## Typst plugin
 
 ```sh
 just bench
+just bench --workloads rational polynomial transcendental numeric-grid
 just bench --workloads main.typ --runs 20 > main-times.csv
 just bench --workloads numeric-grid --runs 20 > grid-times.csv
 ```
 
 `just bench` builds the release Wasm and times the actual `main.typ`, three portrait fixtures and a numerical grid. The numerical fixture calls the production `eval` export on the same 600 × 600 rational function and reads the length of the returned CBOR. Each workload gets one warm-up and five timed compiles by default. Each compile starts a fresh Typst process. The runner shuffles workload order every round using seed 42. Its CSV contains the median, sample standard deviation, range endpoints and each trial in milliseconds. It requires Python 3, Typst and the project's Rust Wasm toolchain.
+
+The second command runs only the checked-in fixtures, so it also works without
+a local `main.typ`.
+
+### Check plugin compatibility
+
+Save the reference plugin before changing the code. Then rebuild and run the
+[comparison fixture](compare.typ) from the workspace root.
+
+```sh
+cargo build-wasm --locked
+cp target/wasm32-unknown-unknown/release/phase.wasm target/baseline.wasm
+# Make the changes under test, then rebuild.
+cargo build-wasm --locked
+typst compile --root . --input baseline=/target/baseline.wasm benchmarks/compare.typ target/compare.pdf
+```
+
+The assertions compare RGB and CBOR bytes for seven grids and three sets of
+explicit point evaluations. The compiled page is intentionally blank.
+
+## Native and Wasm build separation
+
+The comparison used commit `73dcbba` and the refactored workspace with the same
+native benchmark harness on macOS arm64, rustc 1.102.0-nightly (65ce8611f),
+Symbolica 3.0.2 and Typst 0.15.1. It measures the combined effect of the build
+settings and code changes. Both builds used one thread for native evaluation.
+
+| Workload | Grid | Before (ms) | After (ms) | Paired change | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native rational RGB | 600² | 5.574 ± 0.140 | 5.123 ± 0.099 | −8.70% | 20/20 |
+| Native polynomial RGB | 600² | 5.125 ± 0.182 | 4.732 ± 0.078 | −7.23% | 20/20 |
+| Native transcendental RGB | 600² | 10.750 ± 0.229 | 10.646 ± 0.158 | −1.08% | 13/20 |
+| Native conditional RGB | 600² | 9.725 ± 0.180 | 8.864 ± 0.135 | −8.65% | 20/20 |
+| Native rational RGB | 2048² | 63.450 ± 0.149 | 59.063 ± 1.606 | −6.95% | 6/6 |
+| Native conditional numerical grid | 2048² | 68.296 ± 1.029 | 69.126 ± 1.351 | +1.52% | 1/6 |
+| Typst portrait (`main.typ`) | 600² | 267.41 ± 4.24 | 269.90 ± 5.69 | +0.75% | 7/16 |
+| Typst numerical grid | 600² | 456.18 ± 6.03 | 457.44 ± 4.00 | +0.19% | 7/16 |
+
+All rows in the table use Cartesian grids. Times show median ± sample standard
+deviation. Paired change is the median of `100 × (after / before − 1)` across
+rounds. Each build ran first equally often in shuffled order (seed 20261210)
+after one untimed pair. Each native process warmed up each case once before
+timing it. Every Typst compile used a fresh process.
+
+Large conditional numerical grids were slower in five of six pairs on both
+coordinate systems. The median paired increase was 1.04% on the polar grid.
+Both Typst changes were small compared with run-to-run variation. All 17
+plugin output comparisons passed, and the example PDF was byte-identical.
+[Individual timings and run order for all workloads](workspace-arm64.csv)
 
 ## Crate cleanup
 
