@@ -7,6 +7,9 @@ bench *args:
   cargo build-wasm --locked
   python3 benchmarks/run.py {{args}}
 
+bench-native size="600" runs="5":
+  SYMBOLICA_HIDE_BANNER=1 PHASE_BENCH_SIZE={{quote(size)}} PHASE_BENCH_RUNS={{quote(runs)}} cargo bench --locked -p phase-core --bench native
+
 build-docs: _prepare-docs
   mdbook build docs
 

@@ -7,3 +7,10 @@ edition.workspace = true
 serde.workspace = true
 symbolica.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+symbolica = { workspace = true, features = ["wasm"] }
+
+[[bench]]
+name = "native"
+harness = false

@@ -1,19 +1,21 @@
+//! Compilation and numerical evaluation of complex expressions.
+
 use symbolica::evaluate::EvaluationError as SymbolicaError;
-use symbolica::prelude::{
-    Atom, AtomCore, Complex, ExpressionEvaluator, Rational, Real, Replacement, Symbol,
-};
+use symbolica::prelude::{Complex, ExpressionEvaluator, Real};
 use thiserror::Error;
 
-use crate::expressions::Function;
-
 mod batch;
-mod domain;
-mod grid;
-mod portrait;
+mod compiler;
+
 pub use batch::{BATCH_SIZE, ComplexBatch};
-pub use domain::{Domain, GridDomain, PolarDomain};
-pub use grid::{evaluate_expression, evaluate_rows};
-pub use portrait::render_phase_rgb;
+pub use compiler::{Evaluator, build_evaluator};
+
+// Retain the original evaluation API for existing callers.
+pub use crate::{
+    execution::{evaluate_expression, evaluate_rows},
+    rendering::render_phase_rgb,
+    sampling::{Domain, GridDomain, PolarDomain},
+};
 
 #[derive(Debug, Error)]
 pub enum EvaluationError {
@@ -29,48 +31,14 @@ pub enum EvaluationError {
     NumericalOutputTooLarge,
     #[error("Resolution is too large for an RGB image buffer")]
     ImageTooLarge,
-}
-
-/// A compiled Symbolica expression with a reusable evaluation workspace.
-#[derive(Clone)]
-pub enum Evaluator {
-    /// Ordinary expressions evaluate eight independent samples per call.
-    Batched(ExpressionEvaluator<ComplexBatch>),
-    /// Symbolica selects one `if` branch per call, so conditional samples run individually.
-    Scalar(ExpressionEvaluator<Complex<f64>>),
-}
-
-/// Compile an expression with substitutions and user-defined functions.
-///
-/// Substitutions apply to the original expression in one pass. If several
-/// rules match at the same position, the first rule in the slice wins.
-/// For example, `a → b` and `b → 1` turn `a + b` into `b + 1` in either order.
-///
-/// Ordinary expressions use [`ComplexBatch`]. An `if` in the substituted
-/// expression or a supplied function selects the scalar evaluator.
-pub fn build_evaluator(
-    mut expr: Atom,
-    params: &[Atom],
-    substitutions: &[Replacement],
-    functions: &[Function],
-) -> Result<Evaluator, EvaluationError> {
-    if !substitutions.is_empty() {
-        expr = expr.replace_multiple(substitutions);
-    }
-    let conditional = expr.contains_symbol(Symbol::IF)
-        || functions.iter().any(|f| f.body.contains_symbol(Symbol::IF));
-    let mut builder = expr.evaluator(params);
-    for func in functions {
-        builder = builder.add_function(func.name, func.args.clone(), func.body.clone())?;
-    }
-
-    let program = builder.build()?;
-    let as_complex = |c: &Complex<Rational>| Complex::new(c.re.to_f64(), c.im.to_f64());
-    Ok(if conditional {
-        Evaluator::Scalar(program.map_coeff(&as_complex))
-    } else {
-        Evaluator::Batched(program.map_coeff(&|c| ComplexBatch::splat(as_complex(c))))
-    })
+    #[error("Image rows {start}..{end} are outside a grid of height {height}")]
+    InvalidRowRange {
+        start: usize,
+        end: usize,
+        height: usize,
+    },
+    #[error("Expected {expected} RGB bytes, received {actual}")]
+    InvalidBufferLength { expected: usize, actual: usize },
 }
 
 /// Evaluate one point, with values in the order supplied to [`build_evaluator`].
@@ -148,7 +116,7 @@ pub fn evaluate_coordinates<T: Copy + Into<Complex<f64>>>(
     Ok(results)
 }
 
-fn validate_single_parameter(evaluator: &Evaluator) -> Result<(), EvaluationError> {
+pub(crate) fn validate_single_parameter(evaluator: &Evaluator) -> Result<(), EvaluationError> {
     let (inputs, outputs) = match evaluator {
         Evaluator::Batched(program) => (program.get_input_len(), program.get_output_len()),
         Evaluator::Scalar(program) => (program.get_input_len(), program.get_output_len()),
@@ -172,7 +140,7 @@ fn validate_single_parameter(evaluator: &Evaluator) -> Result<(), EvaluationErro
     Ok(())
 }
 
-fn visit_samples(
+pub(crate) fn visit_samples(
     evaluator: &mut Evaluator,
     count: usize,
     point_at: impl Fn(usize) -> Complex<f64>,

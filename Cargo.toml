@@ -9,19 +9,17 @@ edition = "2024"
 [workspace.dependencies]
 phase-core = { path = "crates/core" }
 serde = { version = "1.0.229", features = ["derive"] }
-# Symbolica's wasm feature selects portable numeric backends on both targets.
-symbolica = { version = "3.0.2", default-features = false, features = ["serde", "wasm"] }
+symbolica = { version = "3.0.2", default-features = false, features = ["serde", "integer-malachite", "float-astro"] }
 thiserror = "2.0.21"
 
 [profile.release]
-opt-level = "z"
+opt-level = 3
 strip = true
 lto = true
-panic = "abort"
 codegen-units = 1
 
-# Sampling, rendering and CBOR encoding dominate the plugin benchmarks.
-# Size optimization for the remaining dependencies keeps the Wasm small.
+# The build-wasm alias optimises for size. Keep sampling, rendering and CBOR
+# encoding at the native optimisation level even with that override.
 [profile.release.package.phase-core]
 opt-level = 3
 

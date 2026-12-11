@@ -1,4 +1,7 @@
-use phase_core::evaluation::{Domain, PolarDomain, evaluate_expression};
+use phase_core::{
+    execution::evaluate_expression,
+    sampling::{Domain, PolarDomain},
+};
 use serde_json::{Value, json};
 
 use super::*;

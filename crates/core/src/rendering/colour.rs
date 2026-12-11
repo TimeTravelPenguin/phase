@@ -1,34 +1,7 @@
 use symbolica::prelude::Complex;
 
-use super::{EvaluationError, Evaluator, GridDomain, grid::GridSampler};
-
-/// Render a full-saturation, full-value HSV phase portrait as packed RGB8.
-/// Pixels run left to right, starting at the largest imaginary coordinate
-/// (or largest angle on a polar grid), as expected by Typst's raw image format.
-pub fn render_phase_rgb(
-    evaluator: &mut Evaluator,
-    domain: impl Into<GridDomain>,
-    resolution: (usize, usize),
-) -> Result<Vec<u8>, EvaluationError> {
-    let mut grid = GridSampler::new(evaluator, domain.into(), resolution)?;
-    let (width, height) = resolution;
-    let count = width
-        .checked_mul(height)
-        .ok_or(EvaluationError::ImageTooLarge)?;
-    let mut pixels = Vec::new();
-    pixels
-        .try_reserve_exact(count)
-        .map_err(|_| EvaluationError::ImageTooLarge)?;
-
-    for row in (0..height).rev() {
-        grid.visit_row(row, |batch| {
-            pixels.extend(batch.iter().copied().map(phase_color));
-        })?;
-    }
-    Ok(pixels.into_flattened())
-}
-
-fn phase_color(value: Complex<f64>) -> [u8; 3] {
+/// Map the argument of a complex number to a fully saturated RGB8 colour.
+pub fn phase_color(value: Complex<f64>) -> [u8; 3] {
     let degrees = value.im.atan2(value.re).to_degrees() as f32;
     if degrees.is_nan() {
         return [255, 0, 0];

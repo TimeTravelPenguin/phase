@@ -1,5 +1,11 @@
 [alias]
-build-wasm = "build --release --package phase-wasm --lib --target wasm32-unknown-unknown"
+# Override release settings here so Typst can keep loading release/phase.wasm.
+build-wasm = [
+    "build", "--release", "--package", "phase-wasm", "--lib",
+    "--target", "wasm32-unknown-unknown",
+    "--config", 'profile.release.opt-level="z"',
+    "--config", 'profile.release.panic="abort"',
+]
 
 [env]
 # Symbolica's restricted runtime shares one thread permit across native tests.

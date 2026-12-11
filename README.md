@@ -22,7 +22,7 @@ The Typst plugin and CLI both depend on `phase-core`.
 | --- | --- |
 | [`phase-core`](crates/core) | Parses expressions, samples complex functions and renders RGB8 phase portraits. |
 | [`phase-wasm`](crates/wasm) | Handles CBOR and exports `eval`, `eval_points` and `phase_rgb` to Typst. |
-| [`phase-cli`](crates/cli) | Command-line entry point. Currently prints the Phase version. |
+| [`phase-cli`](crates/cli) | Prints the Phase version and checks the Symbolica license. |
 
 Run these commands from the repository root.
 
@@ -34,3 +34,28 @@ cargo run -p phase-cli
 
 `cargo build-wasm` builds only the plugin and its dependencies. Typst loads
 the result from `target/wasm32-unknown-unknown/release/phase.wasm`.
+
+### Symbolica license for the CLI
+
+The CLI looks for a [personal Symbolica key](https://symbolica.io/docs/installation/)
+in priority order and stops at the first configured source.
+
+| Priority | Source | Example |
+| --- | --- | --- |
+| 1 | Command-line argument | `phase-cli --license YOUR_KEY` |
+| 2 | Environment variable | `export SYMBOLICA_LICENSE=YOUR_KEY` |
+| 3 | `.env` in the working directory | `SYMBOLICA_LICENSE=YOUR_KEY` |
+
+Prefer the environment or `.env` to keep keys out of command arguments and
+process listings. Git ignores `.env` in this repository.
+
+You can check the key before starting a long run.
+
+```sh
+cargo run -p phase-cli -- --check-license
+```
+
+The check exits with status 0 if Symbolica accepts the key and 1 if it is
+missing or rejected. Normal runs allow Symbolica's restricted mode when no
+key is configured. An empty or rejected key stops the run without trying
+another source.

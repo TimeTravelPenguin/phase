@@ -1,5 +1,11 @@
 use super::*;
-use symbolica::{parse, symbol};
+use symbolica::{
+    parse,
+    prelude::{AtomCore, Replacement},
+    symbol,
+};
+
+use crate::expressions::Function;
 
 fn evaluator(expr: &str) -> Evaluator {
     build_evaluator(parse!(expr), &[parse!("z")], &[], &[]).unwrap()

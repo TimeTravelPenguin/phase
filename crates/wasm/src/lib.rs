@@ -1,11 +1,11 @@
 //! Typst plugin exports for numerical sampling and RGB8 phase portraits.
 
 use phase_core::{
-    evaluation::{
-        EvaluationError, Evaluator, GridDomain, build_evaluator, evaluate_coordinates,
-        evaluate_rows, render_phase_rgb,
-    },
+    evaluation::{EvaluationError, Evaluator, build_evaluator, evaluate_coordinates},
+    execution::evaluate_rows,
     expressions::{ExpressionError, parse},
+    rendering::render_phase_rgb,
+    sampling::GridDomain,
 };
 use thiserror::Error;
 

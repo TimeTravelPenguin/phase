@@ -1,6 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use super::EvaluationError;
+use crate::evaluation::EvaluationError;
 
 /// A rectangular domain with finite, strictly increasing real and imaginary bounds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
