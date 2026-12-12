@@ -3,7 +3,7 @@ id: doc-002
 title: Enhanced portraits and level sets
 type: other
 created_date: '2026-12-12T06:34:49Z'
-updated_date: '2026-12-12T06:39:46Z'
+updated_date: '2026-12-12T07:27:34Z'
 tags:
   - enhanced-portraits
   - level-sets
@@ -43,6 +43,10 @@ Earlier discussions asked whether “enhanced” requires both phase and modulus
 Which of Typst, the plugin exports, the CLI and the Rust API need to expose this behaviour? What would a minimal call and a deliberately customised call look like in the chosen surfaces? Can the same intent be expressed consistently? How should errors reach a user? What should an existing ordinary call produce if nothing new is specified?
 
 The current Typst examples call `phase_rgb` directly with four CBOR arguments. That export returns raw RGB8. The CLI writes a PNG. There is no agreed package wrapper, option spelling, data representation, preset or default for this feature. A general Typst package and matrix input remain separate draft topics.
+
+### Can ordinary and enhanced portraits share a Typst layout?
+
+[The Typst package draft](<../drafts/draft-001 - A-Typst-package-and-worked-examples.md>) considers using Lilaq to colour a grid of phase values. For `f(z) = z`, the points `1` and `2` have the same phase, but only the first lies on the unit circle. Could a separate layer mark that circle accurately, or would Phase need to render the enhanced image itself? Could Lilaq place the same axes around either result? A circular colour bar could explain phase, but how would a reader identify the modulus level?
 
 ## Internal questions to keep separate from the API
 
