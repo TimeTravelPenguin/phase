@@ -1,0 +1,27 @@
+schema: spec-driven
+
+context: |
+  Maintain compatibility with both native and WASM targets.
+  Keep platform-specific functionality appropriately separated.
+  Preserve existing public interfaces and rendering behaviour wherever possible.
+  Ensure that all optimisation is lossless unless explicitly configured otherwise.
+
+rules:
+  proposal:
+    - Reference the relevant Backlog task IDs and identify affected Phase interfaces and exclusions.
+  specs:
+    - Describe observable behaviour with concrete inputs and expected results. Include failure cases where relevant.
+    - Reuse existing capabilities and keep shared rendering rules in phase-portraits.
+  design:
+    - Explain which changes belong in phase-core, phase-cli or phase-wasm. Justify new dependencies and check target compatibility.
+    - For performance work, define a baseline, comparable workloads and correctness checks. Measure full Typst compilation for plugin changes.
+  tasks:
+    - Group numbered checkboxes under headings with Backlog task IDs. Include verification for each affected target.
+
+operations:
+  apply:
+    guidance:
+      - Check the linked Backlog task, dependencies and required approvals before implementation. Record verification evidence through the Backlog CLI.
+  archive:
+    guidance:
+      - Review the resulting specs, run strict validation and update any Backlog references that moved using the CLI.

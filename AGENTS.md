@@ -1,0 +1,75 @@
+
+<!-- BACKLOG.MD GUIDELINES START -->
+<!-- backlog.md-instructions-version: 1.57.4 -->
+<CRITICAL_INSTRUCTION>
+
+## Backlog.md Workflow
+
+This project uses Backlog.md for task and project management.
+
+**At the beginning of each conversation in this project, run `backlog instructions overview` before answering or taking action. Re-read it only if you have not read it yet in the current conversation.**
+
+Use the overview to decide whether to search, read, create, or update Backlog tasks.
+
+Before task lifecycle actions, read the matching detailed guide:
+- `backlog instructions task-creation` before creating or splitting tasks
+- `backlog instructions task-execution` before planning, changing status or assignee, adding a plan or implementation notes, or implementing task work
+- `backlog instructions task-finalization` before checking acceptance criteria, writing final summaries, or moving tasks to terminal statuses
+
+Use `backlog <command> --help` before running unfamiliar commands. Help shows options, fields, and examples.
+
+Do not edit Backlog task, draft, document, decision, or milestone markdown files directly. Use the `backlog` CLI so metadata, relationships, and history stay consistent.
+
+</CRITICAL_INSTRUCTION>
+<!-- BACKLOG.MD GUIDELINES END -->
+
+# Phase workflow
+
+After the Backlog overview, check `openspec list --json` and
+`openspec list --specs --json`. Search Backlog with `backlog search "<topic>" --plain`
+and read the relevant tasks, changes and specs before planning. Reuse existing work.
+
+## Choosing where to record work
+
+- OpenSpec describes observable behaviour. `openspec/specs/` holds current contracts.
+  Use a change in `openspec/changes/` for a new capability or a change to a contract.
+  Check the implementation and tests for behaviour the specs do not cover yet.
+- Backlog tracks the deliverable, owner, dependencies, acceptance criteria, plan
+  and verification. Use one task per independently deliverable outcome. An internal
+  refactor or a fix restoring an existing contract can use Backlog alone.
+- For questions and mechanical edits, consult the relevant records and follow
+  the overview's guidance on when to skip task creation.
+
+## Working on a change
+
+1. Read the relevant Backlog guide and task. For a new change, run
+   `openspec new change <name>` with a short kebab-case name. Use
+   `openspec status --change <name> --json` and
+   `openspec instructions <artifact> --change <name> --json` to follow the
+   configured schema. Write proposed requirements in the change directory.
+2. Include the Backlog ID in the proposal and group the implementation checklist
+   in `tasks.md` by task ID. Link back with `backlog task edit <id> --add-ref
+   openspec/changes/<name>/proposal.md`. Keep the execution plan in Backlog
+   short and refer to the design and checklist for detail.
+3. Run `openspec validate <name> --type change --strict --no-interactive`.
+   Respect the requested scope and any review or approval gates. A proposal or
+   a completed checklist does not grant permission to implement or archive.
+4. During implementation, follow the OpenSpec apply instructions, check off
+   completed steps in `tasks.md` and record progress and test evidence in
+   Backlog. Check each acceptance criterion against the actual result.
+5. When archiving a verified change, review its spec updates, merge them once
+   through the OpenSpec archive workflow and run
+   `openspec validate --all --strict --no-interactive`. Use the Backlog CLI to
+   replace moved references with their actual archive paths. Keep the final
+   summary and task status in Backlog.
+
+## Verification
+
+- Run `cargo nextest run --workspace --locked` for Rust changes. For shared
+  or plugin changes, also run `cargo build-wasm --locked` and exercise the
+  affected exports in Typst. See `benchmarks/portrait.typ` for a rendering example.
+- For performance work, measure the unchanged baseline first. Compare native
+  runs and complete Typst compiles separately, preserve raw observations in CSV
+  and report the distribution. Verify output equivalence before comparing speed.
+- Validate OpenSpec edits strictly and run `backlog doctor` after changing task
+  relationships. Report any checks that could not run.
