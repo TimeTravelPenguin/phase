@@ -2,7 +2,7 @@ project_name: "Phase"
 default_status: "To Do"
 statuses: ["To Do", "In Progress", "Done"]
 labels: []
-definition_of_done: []
+definition_of_done: ["All acceptance criteria have been satisfied and verified.", "Changes have been reviewed for correctness, maintainability and consistency with existing conventions.", "Relevant tests have been added or updated, and all applicable tests pass.", "Compatibility with native and WASM targets has been verified where applicable.", "Relevant documentation, examples and OpenSpec specifications have been updated where applicable.", "Performance-related changes are supported by reproducible benchmark results where applicable.", "Outstanding limitations, unresolved questions and follow-up work have been documented.", "A final summary records the outcome, significant decisions and verification results.", "All new or modified code matches style requirements and is appropriately documented."]
 date_format: "yyyy-mm-dd"
 max_column_width: 20
 default_editor: 'nvim'

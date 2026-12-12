@@ -1,5 +1,8 @@
 set unstable
 
+backlog:
+  backlog browser
+
 compile-wasm:
   cargo build-wasm
 
