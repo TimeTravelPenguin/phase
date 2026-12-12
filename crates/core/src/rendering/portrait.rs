@@ -19,10 +19,12 @@ pub fn render_phase_rgb(
 ) -> Result<Vec<u8>, EvaluationError> {
     let grid = Grid::new(domain, resolution)?;
     validate_single_parameter(evaluator)?;
+
     let count = grid
         .width()
         .checked_mul(grid.height())
         .ok_or(EvaluationError::ImageTooLarge)?;
+
     let mut pixels = Vec::new();
     pixels
         .try_reserve_exact(count)
@@ -32,6 +34,7 @@ pub fn render_phase_rgb(
     visit_image_rows(evaluator, &grid, 0..grid.height(), |batch| {
         pixels.extend(batch.iter().copied().map(phase_color));
     })?;
+
     Ok(pixels.into_flattened())
 }
 
@@ -54,11 +57,13 @@ pub fn render_phase_region(
             height: grid.height(),
         });
     }
+
     let expected = grid
         .width()
         .checked_mul(rows.len())
         .and_then(|n| n.checked_mul(3))
         .ok_or(EvaluationError::ImageTooLarge)?;
+
     if output.len() != expected {
         return Err(EvaluationError::InvalidBufferLength {
             expected,
@@ -83,5 +88,6 @@ fn visit_image_rows(
     for row in rows {
         visit_row(evaluator, grid, grid.height() - 1 - row, &mut visit)?;
     }
+
     Ok(())
 }

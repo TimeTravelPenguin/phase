@@ -73,6 +73,7 @@ impl Strips {
             .width()
             .checked_mul(3)
             .ok_or(EvaluationError::ImageTooLarge)?;
+
         Ok(Self {
             stride,
             height: grid.height(),
@@ -93,9 +94,11 @@ impl Strips {
     fn buffer(self) -> Result<Vec<u8>, EvaluationError> {
         let len = self.stride * self.rows;
         let mut buffer = Vec::new();
+
         buffer
             .try_reserve_exact(len)
             .map_err(|_| EvaluationError::ImageTooLarge)?;
+
         buffer.resize(len, 0);
         Ok(buffer)
     }
@@ -112,25 +115,31 @@ impl Strips {
         let unlock = InheritedLibraryUnlock::capture();
         thread::scope(|scope| {
             let mut pipes = Vec::with_capacity(workers);
+
             for id in 0..workers {
                 let (ready, results) = mpsc::sync_channel(1);
                 let (recycle, returned) = mpsc::sync_channel(1);
                 let mut buffer = self.buffer()?;
                 let mut render = make_worker();
                 let unlock = &unlock;
+
                 thread::Builder::new().spawn_scoped(scope, move || {
                     let _guard = unlock.activate();
+
                     for rows in self.ranges().skip(id).step_by(workers) {
                         // Only the final strip can be shorter.
                         buffer.truncate(rows.len() * self.stride);
                         let result = render(rows, &mut buffer).map(|()| buffer);
+
                         if ready.send(result).is_err() {
                             break;
                         }
+
                         let Ok(next) = returned.recv() else { break };
                         buffer = next;
                     }
                 })?;
+
                 pipes.push((results, recycle));
             }
 
@@ -140,11 +149,13 @@ impl Strips {
             for i in 0..self.count() {
                 let (results, recycle) = &pipes[i % workers];
                 let buffer = results.recv().map_err(|_| StreamError::WorkerStopped)??;
+
                 output.write_all(&buffer)?;
                 recycle
                     .send(buffer)
                     .map_err(|_| StreamError::WorkerStopped)?;
             }
+
             Ok(())
         })
     }

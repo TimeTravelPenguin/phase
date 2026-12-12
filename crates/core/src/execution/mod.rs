@@ -26,14 +26,17 @@ pub fn evaluate_expression(
 ) -> Result<Vec<Vec<Complex<f64>>>, EvaluationError> {
     let grid = numerical_grid(evaluator, domain.into(), resolution)?;
     let (_, height) = resolution;
-    let mut rows = Vec::new();
+    let mut rows = Vec::with_capacity(height);
+
     rows.try_reserve_exact(height)
         .map_err(|_| EvaluationError::NumericalOutputTooLarge)?;
+
     for index in 0..height {
         let mut row = Vec::new();
         fill_row(evaluator, &grid, index, &mut row)?;
         rows.push(row);
     }
+
     Ok(rows)
 }
 
@@ -47,11 +50,13 @@ pub fn evaluate_rows<E: From<EvaluationError>>(
     mut visit: impl FnMut(&[Complex<f64>]) -> Result<(), E>,
 ) -> Result<(), E> {
     let grid = numerical_grid(evaluator, domain.into(), resolution)?;
-    let mut row = Vec::new();
+    let mut row = Vec::with_capacity(grid.width());
+
     for index in 0..resolution.1 {
         fill_row(evaluator, &grid, index, &mut row)?;
         visit(&row)?;
     }
+
     Ok(())
 }
 
@@ -64,9 +69,11 @@ fn numerical_grid(
     validate_single_parameter(evaluator)?;
     // Keep the same size limit for materialised grids and streamed CBOR.
     let max_samples = usize::MAX / size_of::<Complex<f64>>();
+
     if grid.width() > max_samples / grid.height() {
         return Err(EvaluationError::NumericalOutputTooLarge);
     }
+
     Ok(grid)
 }
 
@@ -77,9 +84,11 @@ fn fill_row(
     output: &mut Vec<Complex<f64>>,
 ) -> Result<(), EvaluationError> {
     output.clear();
+
     output
         .try_reserve_exact(grid.width())
         .map_err(|_| EvaluationError::NumericalOutputTooLarge)?;
+
     visit_row(evaluator, grid, index, |batch| {
         output.extend_from_slice(batch)
     })

@@ -32,15 +32,19 @@ pub fn build_evaluator(
     if !substitutions.is_empty() {
         expr = expr.replace_multiple(substitutions);
     }
+
     let conditional = expr.contains_symbol(Symbol::IF)
         || functions.iter().any(|f| f.body.contains_symbol(Symbol::IF));
+
     let mut builder = expr.evaluator(params);
+
     for func in functions {
         builder = builder.add_function(func.name, func.args.clone(), func.body.clone())?;
     }
 
     let program = builder.build()?;
     let as_complex = |c: &Complex<Rational>| Complex::new(c.re.to_f64(), c.im.to_f64());
+
     Ok(if conditional {
         Evaluator::Scalar(program.map_coeff(&as_complex))
     } else {

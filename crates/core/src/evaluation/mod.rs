@@ -67,12 +67,15 @@ pub fn evaluate_batch(
         Evaluator::Scalar(program) => {
             let mut inputs = vec![Complex::default(); params.len()];
             let mut output = [Complex::default(); BATCH_SIZE];
+
             for (i, value) in output.iter_mut().enumerate() {
                 for (input, param) in inputs.iter_mut().zip(params) {
                     *input = param.sample(i);
                 }
+
                 *value = evaluate_single(program, &inputs)?;
             }
+
             Ok(ComplexBatch::from_array(output))
         }
     }
@@ -84,6 +87,7 @@ fn evaluate_single<T: Real>(
 ) -> Result<T, EvaluationError> {
     let mut value = T::new_zero();
     evaluator.try_evaluate(params, std::slice::from_mut(&mut value))?;
+
     Ok(value)
 }
 
@@ -104,15 +108,18 @@ pub fn evaluate_coordinates<T: Copy + Into<Complex<f64>>>(
 ) -> Result<Vec<Complex<f64>>, EvaluationError> {
     validate_single_parameter(evaluator)?;
     let mut results = Vec::new();
+
     results
         .try_reserve_exact(points.len())
         .map_err(|_| EvaluationError::NumericalOutputTooLarge)?;
+
     visit_samples(
         evaluator,
         points.len(),
         |idx| points[idx].into(),
         |batch| results.extend_from_slice(batch),
     )?;
+
     Ok(results)
 }
 
@@ -121,6 +128,7 @@ pub(crate) fn validate_single_parameter(evaluator: &Evaluator) -> Result<(), Eva
         Evaluator::Batched(program) => (program.get_input_len(), program.get_output_len()),
         Evaluator::Scalar(program) => (program.get_input_len(), program.get_output_len()),
     };
+
     if inputs != 1 {
         return Err(SymbolicaError::InvalidParameterCount {
             expected: inputs,
@@ -150,12 +158,14 @@ pub(crate) fn visit_samples(
         Evaluator::Batched(program) => {
             for start in (0..count).step_by(BATCH_SIZE) {
                 let len = (count - start).min(BATCH_SIZE);
+
                 let points = if len == BATCH_SIZE {
                     std::array::from_fn(|i| point_at(start + i))
                 } else {
                     // Duplicate the final point to fill the partial batch.
                     std::array::from_fn(|i| point_at(start + i.min(len - 1)))
                 };
+
                 let values = evaluate_single(program, &[ComplexBatch::from_array(points)])?;
                 visit(&values.to_array()[..len]);
             }
@@ -167,6 +177,7 @@ pub(crate) fn visit_samples(
             }
         }
     }
+
     Ok(())
 }
 

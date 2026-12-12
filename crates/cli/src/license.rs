@@ -40,6 +40,7 @@ fn dotenv_key() -> Result<Option<String>, String> {
     for entry in entries {
         // dotenvy's parse errors include the entire line, which may contain secrets.
         let (name, value) = entry.map_err(|_| "could not read or parse .env")?;
+
         if name == VARIABLE {
             return Ok(Some(value));
         }
@@ -50,6 +51,7 @@ fn dotenv_key() -> Result<Option<String>, String> {
 
 fn activate(key: &str, source: &str) -> Result<(), String> {
     let key = key.trim();
+
     if key.is_empty() {
         return Err(format!("the Symbolica license key from {source} is empty"));
     }

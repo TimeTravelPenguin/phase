@@ -3,19 +3,23 @@ use symbolica::prelude::Complex;
 /// Map the argument of a complex number to a fully saturated RGB8 colour.
 pub fn phase_color(value: Complex<f64>) -> [u8; 3] {
     let degrees = value.im.atan2(value.re).to_degrees() as f32;
+
     if degrees.is_nan() {
         return [255, 0, 0];
     }
+
     // Typst stores HSV components as f32, then exposes RGB ratios as f64.
     let hue = if degrees < 0.0 {
         degrees + 360.0
     } else {
         degrees
     };
+
     let sector = hue / 60.0;
     let position = sector - 2.0 * (sector * 0.5).floor();
     let x = 1.0 - (position - 1.0).abs();
     let channel = (f64::from(x) * 255.0).round() as u8;
+
     match sector as u8 {
         0 | 6 => [255, channel, 0],
         1 => [channel, 255, 0],

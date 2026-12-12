@@ -28,10 +28,12 @@ impl Grid {
         if width == 0 || height == 0 {
             return Err(EvaluationError::InvalidResolution);
         }
+
         let (coordinates, columns, rows) = match domain.into() {
             GridDomain::Cartesian(d) => (Coordinates::Cartesian, d.real(), d.imag()),
             GridDomain::Polar(d) => (Coordinates::Polar, d.radius(), d.angle()),
         };
+
         Ok(Self {
             columns: Axis::new(columns, width),
             rows: Axis::new(rows, height),
@@ -54,6 +56,7 @@ impl Grid {
             Coordinates::Cartesian => None,
             Coordinates::Polar => Some(row.sin_cos()),
         };
+
         move |column| {
             let x = self.columns.at(column);
             match rotation {

@@ -56,12 +56,15 @@ impl Display for ComplexBatch {
 impl LowerExp for ComplexBatch {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str("[")?;
+
         for (i, z) in self.to_array().iter().enumerate() {
             if i != 0 {
                 f.write_str(", ")?;
             }
+
             write!(f, "{z:e}")?;
         }
+
         f.write_str("]")
     }
 }
@@ -118,10 +121,12 @@ impl Div for ComplexBatch {
         for (i, norm) in norm_sq.into_iter().enumerate() {
             if !norm.is_normal() || !quotient.re[i].is_finite() || !quotient.im[i].is_finite() {
                 let value = self.sample(i) / rhs.sample(i);
+
                 quotient.re[i] = value.re;
                 quotient.im[i] = value.im;
             }
         }
+
         quotient
     }
 }

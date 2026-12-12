@@ -71,10 +71,12 @@ impl Render {
         let file = self.output.display();
         let threads = self.write_png(height).map_err(|e| format!("{file}: {e}"))?;
         let unit = if threads == 1 { "thread" } else { "threads" };
+
         println!(
             "Wrote {file} ({} × {height}, {threads} rendering {unit})",
             self.width
         );
+
         Ok(())
     }
 
@@ -102,12 +104,15 @@ impl Render {
         if !self.force && self.output.try_exists()? {
             return Err("file already exists, use --force to replace it".into());
         }
+
         let size = (self.width as usize, height as usize);
+
         // The PNG stream tracks the total uncompressed byte count in a usize.
         size.0
             .checked_mul(3)
             .and_then(|stride| stride.checked_mul(size.1))
             .ok_or(EvaluationError::ImageTooLarge)?;
+
         let grid = Grid::new(self.domain()?, size)?;
         let mut evaluator = build_evaluator(
             parse(&self.expression)?,
@@ -120,12 +125,15 @@ impl Render {
         let directory = self.output.parent().unwrap_or(Path::new("."));
         let mut file = NamedTempFile::new_in(directory)?;
         let mut encoder = png::Encoder::new(BufWriter::new(file.as_file_mut()), self.width, height);
+
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
         encoder.set_compression(png::Compression::Fastest);
+
         let mut writer = encoder.write_header()?;
         let mut stream = writer.stream_writer()?;
         let threads = stream_phase_rgb(&mut evaluator, &grid, self.threads, &mut stream)?;
+
         stream.finish()?;
         writer.finish()?;
 
@@ -134,6 +142,7 @@ impl Render {
         } else {
             file.persist_noclobber(&self.output)?;
         }
+
         Ok(threads)
     }
 }

@@ -40,6 +40,7 @@ impl Encoder {
         ciborium_ll::Encoder::from(&mut encoder)
             .push(ciborium_ll::Header::Array(Some(length)))
             .map_err(|err| CodecError::Cbor(err.to_string()))?;
+
         Ok(encoder)
     }
 
