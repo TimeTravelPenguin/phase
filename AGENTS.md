@@ -28,6 +28,8 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 After the Backlog overview, check `openspec list --json` and
 `openspec list --specs --json`. Search Backlog with `backlog search "<topic>" --plain`
 and read the relevant tasks, changes and specs before planning. Reuse existing work.
+If a read-only Git directory blocks task creation, see the setup notes in
+`backlog task view TASK-001 --plain`.
 
 ## Choosing where to record work
 
@@ -48,9 +50,10 @@ and read the relevant tasks, changes and specs before planning. Reuse existing w
    `openspec instructions <artifact> --change <name> --json` to follow the
    configured schema. Write proposed requirements in the change directory.
 2. Include the Backlog ID in the proposal and group the implementation checklist
-   in `tasks.md` by task ID. Link back with `backlog task edit <id> --add-ref
-   openspec/changes/<name>/proposal.md`. Keep the execution plan in Backlog
-   short and refer to the design and checklist for detail.
+   in `tasks.md` by task ID. Link back with
+   `backlog task edit <id> --add-ref openspec/changes/<name>/proposal.md`.
+   Keep the execution plan in Backlog short and refer to the design and
+   checklist for detail.
 3. Run `openspec validate <name> --type change --strict --no-interactive`.
    Respect the requested scope and any review or approval gates. A proposal or
    a completed checklist does not grant permission to implement or archive.
@@ -69,7 +72,8 @@ and read the relevant tasks, changes and specs before planning. Reuse existing w
   or plugin changes, also run `cargo build-wasm --locked` and exercise the
   affected exports in Typst. See `benchmarks/portrait.typ` for a rendering example.
 - For performance work, measure the unchanged baseline first. Compare native
-  runs and complete Typst compiles separately, preserve raw observations in CSV
-  and report the distribution. Verify output equivalence before comparing speed.
+  runs and full Typst compiles separately. Keep raw trials in CSV and report
+  the mean, median, sample variance, standard deviation and relevant percentiles.
+  Verify output equivalence before comparing speed. See `benchmarks/README.md`.
 - Validate OpenSpec edits strictly and run `backlog doctor` after changing task
   relationships. Report any checks that could not run.
