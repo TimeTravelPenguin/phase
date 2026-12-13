@@ -74,6 +74,19 @@ If a read-only Git directory blocks task creation, see the setup notes in
 - OpenSpec governs specifications and technical designs.
 - Do not introduce competing planning systems.
 
+## Reviewing dependencies
+
+- When planning non-trivial code changes, check whether a crate could solve
+  the problem better or improve reliability, even if no dependency change
+  was proposed. Consider numerical routines, logging and testing, for example.
+- Compare the standard library, current dependencies and local code with
+  suitable maintained crates. Weigh correctness, performance and maintenance
+  against licence terms, transitive dependencies and the cost on each affected
+  target, including Typst plugin size. Keep native-only needs out of WASM.
+- Record the choice and reasoning once in the Backlog task or linked OpenSpec
+  design. Keeping the current approach is a valid outcome. At milestone
+  reviews, revisit deferred options and recurring gaps across tasks.
+
 ## Verification
 
 - Run `cargo nextest run --workspace --locked` for Rust changes. For shared
