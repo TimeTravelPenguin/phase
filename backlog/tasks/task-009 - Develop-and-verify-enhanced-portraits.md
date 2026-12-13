@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-13T10:32:25Z'
+updated_date: '2026-12-13T10:57:40Z'
 labels:
   - rendering
   - level-sets
@@ -56,11 +56,13 @@ This is a place to track future delivery once the mathematical examples, public 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-Review the proposed contracts and obtain explicit implementation and dependency approval. Then capture baselines, migrate ordinary pixels, add shared selections and bounded contour rendering, integrate native and Typst callers, and verify examples, performance and memory. See [design](../../openspec/changes/add-enhanced-portraits/design.md) and [checklist](../../openspec/changes/add-enhanced-portraits/tasks.md) for stages and evidence.
+Implement the reviewed renderer, Rust API, CLI shorthand and Typst support. Preserve numerical sampling. Follow the [design](../../openspec/changes/add-enhanced-portraits/design.md) and [checklist](../../openspec/changes/add-enhanced-portraits/tasks.md), deferring all CLI dependency changes and advanced JSON input. Verify examples, performance and memory before final review.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Prepared add-enhanced-portraits for review against TASK-006 through TASK-008 and the TASK-010 boundary. The proposal flags the ordinary coordinate and exceptional-colour changes, interface additions, CLI dependency requests and provisional rendering defaults. Strict change and workspace validation passed. No implementation, dependency change or archive has been approved. Review is pending.
+
+Maintainer approved implementing the renderer and existing interfaces, deferring CLI dependency changes. Proceed with the reviewed pixel migration, enhanced Rust API, native streaming, CLI shorthand and configurable Typst export. Defer inline JSON, serde_json and Clap wrap_help changes. Keep manifests and lockfile unchanged. No archive approved. Baseline at 83267e8, rustc 1.102.0-nightly, Typst 0.15.1. All 49 pre-change tests passed when rerun with Symbolica thread permit access after a sandbox denial.
 <!-- SECTION:NOTES:END -->
