@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T08:46:57Z'
+updated_date: '2026-12-13T08:48:20Z'
 labels:
   - discussion
   - rendering
@@ -50,3 +50,26 @@ Phase currently maps each evaluated value to an RGB8 colour. Different moduli ca
 - [ ] #8 A final summary records the outcome, significant decisions and verification results.
 - [ ] #9 All new or modified code matches style requirements and is appropriately documented.
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Rendering discussion only. Start with an estimate of 12 questions, one at a time. Use the examples from doc-002 and keep public syntax separate.
+
+1. Trace grid coordinates, complex samples and colour conversion through native strips and the Typst plugin. Compare the current endpoint grid with the reference illustration’s pixel centres.
+2. Compare rendering from individual values, neighbouring samples and additional evaluations. Check isolated shading, line width, crowding, highlights and false contours against known examples, including non-holomorphic functions.
+3. Examine polar seams, single-sample axes, partial batches and independently rendered strips. Compare memory and evaluation counts and identify what to measure in native renders and full Typst compiles.
+4. Record evidence, trade-offs and outstanding checks for TASK-009. Leave implementation and contract changes for separate review.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Initial investigation before Question 1/12
+
+Grid samples both endpoints of each multi-sample axis. A single sample uses the lower bound. Numerical rows ascend. Portraits reverse those rows, retaining the same coordinates. The evaluator visits complex values in batches of eight with padding excluded from the output, or individually for conditionals. Both portrait paths call phase_color while the complex values are available. After conversion to RGB8, modulus cannot be recovered.
+
+The CLI streams RGB8 strips to its PNG encoder, targeting 128 KiB per worker with at least one complete row. The plugin returns the full RGB8 buffer. The separate numerical exports return complex values via CBOR. The region tests compare strips rendered in reverse order with a full image and exercise partial batches.
+
+Checked the existing WASM build from Typst using z on [−2, 2]² at 5 × 5. The middle row from eval has real coordinates −2, −1, 0, 1, 2. The last two pixels from phase_rgb both equal [255, 0, 0], though only 1 lies on the unit circle. Calling eval_points at the five pixel centres instead gave −1.6, −0.8, 0, 0.8, 1.6. At radius 1 over [−π, π] the two endpoint rows represent the same direction, with imaginary components of opposite sign around 1.22 × 10⁻¹⁶. These are observations about the existing plugin. No sampling convention has been chosen for new portraits.
+<!-- SECTION:NOTES:END -->
