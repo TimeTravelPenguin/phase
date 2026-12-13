@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-13T21:31:21Z'
+updated_date: '2026-12-13T21:38:17Z'
 labels:
   - rendering
   - level-sets
@@ -73,4 +73,8 @@ Verified all 102 workspace tests with cargo nextest run --workspace --locked and
 See docs/src/portraits.md, examples/portraits.typ, benchmarks/portraits.md and benchmarks/portraits-arm64.csv. At 600², enhanced CLI medians were 132 ms preview and 266 ms standard. The standard full Typst compile took 10.98 s, increasing to 21.45 s with a unit highlight. Ordinary rendering also cost more than the endpoint baseline. The restricted Symbolica runtime allowed one worker. Licensed parallel runs and isolated guest peak memory remain unverified.
 
 Keep TASK-009 In Progress for maintainer review of the five-page local comparison at target/task-009/review.pdf. Review the default budgets, isolated forward shading, fading thresholds, suppression of unresolved jumps and tolerances before closing checklist item 7.3. Finite samples can miss small loops. No archive authorised.
+
+Visual review, checklist 7.3. The maintainer reported that contours faded too early towards the centre. Fading now defaults to off for both families across Rust, CLI, CBOR and Typst. Enable either family independently with --fade-phase and --fade-modulus, or the corresponding Typst and Rust options. The existing thresholds remain available for opt-in fading. Leave standard quality, isolated forward bands, jump suppression and tolerances unchanged for now. Revisit thresholds with further examples.
+
+Rebuilt the CLI and WASM, regenerated the five-page review and recompiled main.pdf. The 640² identity with both fading switches enabled reproduces the previous image byte for byte. All 104 nextest tests and the rustdoc example passed. The 21 native and Typst comparisons matched across 181,659 channels, including all four fading combinations. Formatting, Clippy, real Typst fixtures, the book and strict OpenSpec validation passed. Full-contrast 600² medians were 133 ms CLI preview, 266 ms CLI standard and 10.77 s full Typst compile. See benchmarks/portraits.md for sampling limits and original measurements. All implementation checklist items have been verified. Archive and task finalisation remain separate.
 <!-- SECTION:NOTES:END -->
