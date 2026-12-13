@@ -32,6 +32,14 @@ and read the relevant tasks, changes and specs before planning. Reuse existing w
 If a read-only Git directory blocks task creation, see the setup notes in
 `backlog task view TASK-001 --plain`.
 
+## Guided discussions
+
+Ask one question at a time. Use the heading `Question <current>/<total>`
+for each question, for example `Question 2/14`. Estimate the total at the
+start and revise it as the discussion develops. Keep the same number for
+clarifications and illustrations. When resuming a discussion in another
+chat, continue from the last recorded question.
+
 ## Choosing where to record work
 
 - OpenSpec describes observable behaviour. `openspec/specs/` holds current contracts.
