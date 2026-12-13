@@ -1,10 +1,11 @@
 ---
 id: TASK-008
 title: Explore rendering enhanced portraits
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-12T11:25:18Z'
+updated_date: '2026-12-13T08:46:57Z'
 labels:
   - discussion
   - rendering
@@ -13,11 +14,11 @@ milestone: m-1
 dependencies:
   - TASK-006
 references:
-  - crates/core/src/execution.rs
   - crates/core/src/rendering/portrait.rs
   - crates/core/src/rendering/colour.rs
   - crates/core/src/execution/native.rs
   - crates/core/tests/regions.rs
+  - crates/core/src/execution/mod.rs
 documentation:
   - backlog/docs/doc-002 - Enhanced-portraits-and-level-sets.md
 type: spike
