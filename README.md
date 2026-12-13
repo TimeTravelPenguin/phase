@@ -5,12 +5,34 @@
 [![Documentation](https://img.shields.io/badge/documentation-736ad9)](https://TimeTravelPenguin.github.io/phase/)
 <!-- [![Test Status](https://github.com/USERNAME/phase/actions/workflows/run_tests.yml/badge.svg)](https://github.com/USERNAME/phase/actions/workflows/run_tests.yml) -->
 
-_Phase_ is a package for Typst, aimed at providing fast, high-quality visualisations of
-complex-valued functions.
+_Phase_ is a tool and package for Typst, aimed at providing fast, high-quality
+visualisations of complex-valued functions.
 
 > [!IMPORTANT]
 > This project is still under early development.
-> Many parts of this README will either not work or will be out of date.
+> Many parts of this README will either not work or will be out-of-date.
+
+## About
+
+Within the field of mathematics, there are a many kinds of visualisations that are
+difficult or time consuming to prepare. One such example is _Phase Portraits_ of
+complex-valued functions.
+
+Typically, you would need to use something like Python and package such as matplotlib (or
+one of the many more use-case specific packages). Depending on what you want to produce
+and the quality of the rendered output, it can be difficult to achieve the desired result.
+
+Phase is my solution to this (or at least, something that will cover most uses). I want to
+be able to create many diagrams within my Typst project, making things simpler when it
+comes to compiling my final document or making minor changes.
+
+Phase is powered in part by [Symbolica](https://symbolica.io/), which makes evaluations of
+function expressions _FAST_! If things are still not fast enough, or you have a slightly
+different use case, Phase is also a CLI application that allows you to generate figures in
+bulk. The CLI offers many optimisations that the Typst plugin is unable to utilise, so
+this may be more desirable for large documents with many different figures.
+
+[Domain Coloring]: https://complex-analysis.com/content/domain_coloring.html
 
 ---
 
@@ -18,11 +40,11 @@ complex-valued functions.
 
 The Typst plugin and CLI both depend on `phase-core`.
 
-| Crate | Purpose |
-| --- | --- |
+| Crate                       | Purpose                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------- |
 | [`phase-core`](crates/core) | Parses expressions, samples complex functions and renders RGB8 phase portraits. |
-| [`phase-wasm`](crates/wasm) | Handles CBOR and exports `eval`, `eval_points` and `phase_rgb` to Typst. |
-| [`phase-cli`](crates/cli) | Renders phase portraits to PNG and checks the Symbolica license. |
+| [`phase-wasm`](crates/wasm) | Handles CBOR and exports `eval`, `eval_points` and `phase_rgb` to Typst.        |
+| [`phase-cli`](crates/cli)   | Renders phase portraits to PNG and checks the Symbolica license.                |
 
 Run these commands from the repository root.
 
@@ -75,14 +97,14 @@ at most four workers or `--threads 1` to render on the calling thread.
 The CLI looks for a [personal Symbolica key](https://symbolica.io/docs/installation/)
 in priority order and stops at the first configured source.
 
-| Priority | Source | Example |
-| --- | --- | --- |
-| 1 | Command-line argument | `phase-cli --license YOUR_KEY` |
-| 2 | Environment variable | `export SYMBOLICA_LICENSE=YOUR_KEY` |
-| 3 | `.env` in the working directory | `SYMBOLICA_LICENSE=YOUR_KEY` |
+| Priority | Source                          | Example                             |
+| -------- | ------------------------------- | ----------------------------------- |
+| 1        | Command-line argument           | `phase-cli --license YOUR_KEY`      |
+| 2        | Environment variable            | `export SYMBOLICA_LICENSE=YOUR_KEY` |
+| 3        | `.env` in the working directory | `SYMBOLICA_LICENSE=YOUR_KEY`        |
 
 Prefer the environment or `.env` to keep keys out of command arguments and
-process listings. Git ignores `.env` in this repository.
+process listings.
 
 You can check the key before starting a long run.
 
@@ -94,3 +116,7 @@ The check exits with status 0 if Symbolica accepts the key and 1 if it is
 missing or rejected. Normal runs allow Symbolica's restricted mode when no
 key is configured. An empty or rejected key stops the run without trying
 another source.
+
+## References
+
+Wegert, Elias. _Visual Complex Functions: An Introduction with Phase Portraits_. Birkhäuser, 2012.
