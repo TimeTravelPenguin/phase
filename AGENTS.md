@@ -87,6 +87,16 @@ approval. Agreement during exploration does not authorise implementation.
 - OpenSpec governs specifications and technical designs.
 - Do not introduce competing planning systems.
 
+## Commit messages
+
+Use Conventional Commits for every commit, including those created by
+Backlog.md. Write the subject as `<type>(<optional scope>): <description>`,
+omitting the parentheses when there is no scope. For example,
+`docs(rendering): record pixel-centre sampling for TASK-008`.
+
+Check the messages of any commits created automatically during your work.
+Reword your own nonconforming local commits before sharing them.
+
 ## Reviewing dependencies
 
 - When planning non-trivial code changes, check whether a crate could solve
