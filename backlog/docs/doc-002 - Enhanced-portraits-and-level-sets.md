@@ -3,7 +3,7 @@ id: doc-002
 title: Enhanced portraits and level sets
 type: other
 created_date: '2026-12-12T06:34:49Z'
-updated_date: '2026-12-12T14:17:15Z'
+updated_date: '2026-12-13T04:18:05Z'
 tags:
   - enhanced-portraits
   - level-sets
@@ -12,26 +12,71 @@ tags:
 
 **Discussion notes · 12–13 December 2026**
 
-These notes capture the maintainer’s working preferences and the illustrations that informed them. The original discussion prompts follow the reference. Public interfaces and implementation choices remain open.
+The maintainer reviewed the mathematical examples for TASK-006 on 12–13 December. These working preferences guide the next discussions in milestone m-1. The existing [portrait contract](../../openspec/specs/phase-portraits/spec.md) still describes current behaviour.
 
-For milestone m-1, TASK-006 covers the mathematical intent. TASK-007 and TASK-008 separate the public interface and internal feasibility questions. TASK-009 tracks future development after review. Related drafts cover Typst packaging (DRAFT-001), precomputed matrices (DRAFT-002) and sampling quality (DRAFT-003).
+| Follow-up | Questions left open |
+| --- | --- |
+| TASK-007 · Public interface | How should Typst, the CLI and Rust express selections, units, styling and errors? |
+| TASK-008 · Rendering | How accurately can Phase draw and shade isolated or crowded contours near zeros, poles, discontinuities and critical points? What are the costs on native and WASM targets? |
+| TASK-009 · Future development | Review the scope and proposed contract changes before implementing or verifying them. |
+
+Related drafts cover Typst packaging (DRAFT-001), precomputed matrices (DRAFT-002) and sampling quality (DRAFT-003).
 
 ## Working choices for TASK-006
 
-An enhanced phase portrait explicitly represents the output phase and uses further visual cues to reveal or emphasise a property of the map. A single highlighted level is enough. Phase can be expressed by hue or by angular divisions, as in a monochrome polar checkerboard. We grouped a plain Cartesian checkerboard and modulus-only rings under other domain colourings.
+An ordinary portrait colours each input point by the phase of its image. An enhanced phase portrait represents that phase and adds visual cues that reveal or emphasise a property of the mapping. A single highlighted level is enough. A monochrome polar checkerboard can show phase through angular divisions. We grouped a plain Cartesian checkerboard and modulus-only rings under other domain colourings.
+
+For the identity map, 1 and 2 have the same phase colour. A unit modulus contour passes through 1 alone. The zero-phase contour follows the positive real ray through both points. An author can request either contour or combine them.
+
+**Initial scope.** Focus on phase and modulus contours, directional shading and the ability to highlight individual contours. Leave alternative colouring such as polar checkerboards and highlighting whole regions such as `|f(z)| < 1` for later exploration. Both fit the broader definition of an enhanced portrait.
 
 - Use either level family independently or combine both. Allow explicit values and unions of selections within each family. Draw a shared level once.
-- Prefer geometric spacing for the modulus. Keep arithmetic spacing and individually specified levels available. Use fixed levels by default for comparison across functions and views. Adaptive selection is optional and its rule remains open.
+- Prefer geometric spacing for the modulus. Keep arithmetic spacing and individually specified levels available. Keep the chosen levels or spacing rule fixed across functions and views.
 - Give all levels equal visual weight by default, including `|f| = 1`. Let the user emphasise particular levels separately.
-- For a conventional combined portrait, the preferred starting point is **12 phase levels**, 30° apart, with modulus ratio `q = exp(2π/12) ≈ 1.6881`. This matches the angular interval to the step in natural log modulus, giving square cells in log-polar coordinates. Allow independent spacing when requested.
+- For a conventional combined portrait, the preferred starting point is **12 phase levels**, 30° apart, with modulus ratio `q = exp(2π/12) ≈ 1.6881`. This matches the angular interval to the step in natural log modulus, giving square cells in log-polar coordinates. The phase count and modulus spacing can be chosen independently.
 
-### Level selection and exceptional values
+### Choosing levels
 
-- Allow a phase offset, initially zero. Treat finite angles that differ by whole turns as the same level and merge duplicates silently. Allow a positive reference modulus for geometric spacing, initially 1.
-- Enhancements are opt-in. Apply defaults to a requested family when the user leaves its configuration open. An explicitly empty selection contributes no levels. With both families empty and no other enhancements, show the ordinary portrait.
-- Reject the whole request if a modulus level is nonpositive or non-finite, or a phase level is non-finite. Identify the offending value. Leave numerical detection of zero sets and guaranteed markers for future discussion.
-- In both ordinary and enhanced portraits, prefer black for sampled zeros, white for infinite values and neutral grey for NaN. This would change the existing ordinary portrait behaviour. Apply the convention to each sample before blending. An isolated exceptional point may be missed or blend into the surrounding colours.
+Enhancements are opt-in. Apply defaults only to a requested family when the author leaves its configuration open. An explicitly empty selection contributes no levels. With both families empty and no other enhancements, show the ordinary portrait.
+
+**Phase.** Choose a regular family by a positive integer count `n` (default 12) and optional offset `θ₀` (default 0). Before filtering, the levels are `θ₀ + 2πk/n` for `k = 0, …, n − 1`. A count of 2 at zero offset gives 0° and 180°. Use explicit angles for irregular selections. Omit a separate angular increment option.
+
+**Modulus.** Allow explicit positive levels, geometric spacing with a positive reference modulus (initially 1), or arithmetic spacing. Optional inclusive lower and upper bounds filter the family while preserving its spacing and reference. The powers of two in `[0.25, 4]` are `0.25, 0.5, 1, 2, 4`. Raising the lower bound to `0.3` removes `0.25` without adding a level at `0.3`.
+
+### Angular bounds and equivalent angles
+
+Normalise individual phase levels modulo one turn and merge duplicates silently. For bounds, preserve the span before normalising the endpoints. Follow increasing argument, wrapping through 0° where needed. Any interval covering at least one full turn selects every member of the family once.
+
+Bounds are inclusive and filter existing levels. They leave the underlying phase colours unchanged. With 12 levels at zero offset, the examples below show why the original span matters.
+
+| Angular interval | Selected levels |
+| --- | --- |
+| 0° → 0° | 0° only |
+| 15° → 15° | None. An author can request 15° explicitly. |
+| 300° → 60° | 300°, 330°, 0°, 30°, 60° |
+| 60° → 300° | Nine levels, from 60° through 180° to 300° |
+| 0° → 90° | 0°, 30°, 60°, 90° |
+| 0° → 360° or 30° → 390° | All 12 once |
+| 0° → 450° or 0° → 720° | All 12 once |
+
+### Exceptional values and visibility
+
+- Reject the whole request if a modulus level is nonpositive or non-finite, or a phase level is non-finite. Identify the offending value.
+- In ordinary and enhanced portraits, prefer black for sampled zeros, white for infinite values and neutral grey for NaN. Apply the convention to each sample before blending. This would change current behaviour, including the red used for an undefined argument.
+- A pole or zero may fall between samples. These colours describe sampled values. Numerical detection of zeros and poles and guaranteed markers remain deferred.
 - Silently omit levels absent from the visible domain. If a level fills a region, leave its interior unobscured by line contours. Highlighting a region is a separate choice.
+
+### Bounds and nearby modulus levels
+
+Bounds filter modulus levels. Each selected contour keeps its usual shading band, even when the band extends beyond the upper bound. For example, with ratio 2 and bounds `[0.25, 4]`, the final contour at 4 darkens on the side of increasing modulus. Its shading returns to full brightness at 8 without drawing a contour there. With contour lines hidden, the brightness jump at 4 still marks that level.
+
+For nearby explicit modulus levels, compress the full brightness gradient into the available interval. With geometric spacing, a band starting at `c` reaches full brightness at the smaller of `c q` and the next higher selected level. If there is no higher level, use `c q`. Leave any gap beyond the usual band unshaded by that contour.
+
+### Level selection across views
+
+Use only the requested values or those defined by the phase count and offset, modulus spacing or family defaults. For example, a request for 12 evenly spaced phase levels keeps the same 12 angles at every zoom. A wider view may reveal more curves belonging to those angles, or more members of a fixed modulus family. Fading changes the visibility of a contour without changing the selection.
+
+**Deferred for future discussion.** Automatic level selection would let the user delegate the choice of levels to Phase. If revisited, one idea is to retain existing levels during refinement and insert new ones between them. For example, the interval from 1 to `q` could gain `√q`, then `q^(1/4)` and `q^(3/4)`. When to refine and which levels to remove when zooming out remain open.
 
 ### Crowded contours
 
@@ -41,11 +86,27 @@ Prefer **B, gradual fading**, by default when adjacent contours are too close to
 
 Allow independent styling of the two families, with a common initial appearance. Avoid accumulating opacity at intersections and give highlighted contours precedence over ordinary ones. Allow lines and graduated shading separately or together. The preferred conventional combined portrait uses both.
 
+Leave labels and legends out of the plugin. Authors can explain selected levels and highlighting in the caption or surrounding text. If the Typst package later supports labelling, Lilaq would handle it. No labelling feature is planned at this stage.
+
+Scale contour line thickness proportionally with rendering resolution by default. For a fixed domain, aspect ratio and final figure size, doubling both pixel dimensions doubles the stroke width in pixels so the printed line weight stays the same. At a fixed rendering resolution, keep the line width in pixels constant when zooming. The shading follows the mathematical levels, so its apparent width can change with the view.
+
+### Brightness within a band
+
+For explicitly listed modulus levels, use geometric shading by default unless the user selects arithmetic shading. Keep the supplied levels exactly as given and do not infer a spacing rule from the pattern of values.
+
+For arithmetic modulus spacing, increase brightness linearly with the modulus. For geometric spacing, increase it linearly with the logarithm of the modulus. For phase, increase it linearly with the angle measured forwards from the start of the band, including across a full turn. Use the actual endpoints if a band is compressed.
+
+For example, when 1 and 4 are consecutive levels in a family, half the brightness change occurs at modulus 2.5 for arithmetic spacing and at modulus 2 for geometric spacing.
+
 ### Shading a single modulus level
 
 **Working preference, subject to further testing.** When shading is enabled for a single level `|f(z)| = c`, keep the same directional shading that level would have in a complete family with the chosen spacing. Omit the other levels and their shading. The jump tells the reader which side of a regular contour leads towards larger modulus. Shading entire regions on either side of a threshold (option C in the single-level comparison) is a separate idea for future exploration.
 
 For geometric spacing with ratio `q > 1`, start the dark side just above `c` and brighten on a logarithmic scale until `c q`. The shading ends there without drawing a second contour or starting another band. With the preferred `q = exp(π/6)`, a unit contour shades only `1 < |f(z)| < exp(π/6) ≈ 1.6881`. This width is measured in output modulus. Its apparent width in the image depends on the function.
+
+### Shading selected phase levels
+
+Follow increasing output phase around the circle. Each selected angle starts a band with the same angular width as in the full family (30° for 12 levels). If the next distinct selected angle is closer, compress the complete brightness gradient into that shorter arc. Leave any gap after a completed band unshaded by that contour. Crossing 360° must not cause a reset unless 0° itself is selected.
 
 ## Visual reference for TASK-008
 
@@ -82,6 +143,12 @@ Each 640 × 640 panel used a regular 2 × 2 grid of subpixel centres (¼ and ¾ 
 
 The width, ramps, coverage cap and sampling pattern are specific to this illustration. The sketch assumes an analytic derivative at regular points. Revisit apparent line width under zoom, crossings where `f′ = 0`, zeros, poles, dense contours and inputs without a complex derivative. Phase’s existing grid samples endpoints, so the subpixel convention needs separate review.
 
+### Checking contour line thickness at publication size
+
+Compare the same portrait at 500 × 500, 1000 × 1000 and 2000 × 2000 pixels. Display all three at the same physical size and compare well-separated contours. For example, a 1 px line at 500 × 500 should correspond to 2 px and 4 px in the larger renders. These widths illustrate scaling only. Include a WASM preview and a higher-resolution CLI render in the comparison.
+
+For a separate zoom comparison, render the unit modulus contour of `f(z) = z` at 1000 × 1000 pixels on `[−4, 4]²` and then `[−2, 2]²`. A 2 px stroke should remain 2 px in both views. With `q = exp(π/6)`, the radial width of the shaded band should double from about 86 px to 172 px.
+
 ### Comparing full contrast and gradual fading in TASK-008
 
 Experiment with both A and B before settling on a fading rule. Compare phase legibility near zeros and poles and check whether B hides contours that are still distinguishable. Hold the levels, resolution and stroke widths fixed when varying supersampling. Then compare output resolutions at a common display size.
@@ -95,9 +162,12 @@ Explore the single-level preference in TASK-008 and revisit it during implementa
 - Compare the unit contour alone with its band in the full family at the same spacing and contrast. Check the direction of increasing modulus and look for an unintended second edge where the shading ends.
 - Try `f(z) = z` and `g(z) = 1/conj(z)` away from zero. Both have the same phase and unit circle. The shaded band should extend outwards for the first and inwards for the second.
 - Vary zoom, output resolution and supersampling. Compare the preferred ratio with the narrower 1.25 and wider `e` used in the sketches. Check whether the direction remains legible without the shading looking like a whole region has been filled.
-- How to handle overlapping bands for closely spaced explicit levels remains open.
+- Test the explicit levels 1 and 1.2 with `q = exp(π/6)`. The first band should approach full brightness just before 1.2, where the second band starts. Check that the first gradient remains complete and the two bands do not compound. Compare with levels 1 and 2, where the first band should still end at about 1.6881.
+- For the identity map at 30° spacing, compare a single 350° level with the pair 350° and 10°. The single band ends at 20°. With both levels, the first band passes smoothly through 0° and reaches full brightness just before 10°. The second band runs from 10° to 40°. Check that replacing 350° with −10° gives the same result.
 
 ## Original discussion prompts
+
+The questions below preserve the starting point for TASK-006. The working choices above record the answers.
 
 ### Start with the picture
 
@@ -129,7 +199,7 @@ The current Typst examples call `phase_rgb` directly with four CBOR arguments. T
 
 ### Can ordinary and enhanced portraits share a Typst layout?
 
-[The Typst package draft](<../drafts/draft-001 - A-Typst-package-and-worked-examples.md>) considers using Lilaq to colour a grid of phase values. For `f(z) = z`, the points `1` and `2` have the same phase, but only the first lies on the unit circle. Could a separate layer mark that circle accurately, or would Phase need to render the enhanced image itself? Could Lilaq place the same axes around either result? A circular colour bar could explain phase, but how would a reader identify the modulus level?
+[The Typst package draft](<../drafts/draft-001 - A-Typst-package-and-worked-examples.md>) considers using Lilaq to colour a grid of phase values. For `f(z) = z`, the points `1` and `2` have the same phase, but only the first lies on the unit circle. Could a separate layer mark that circle accurately, or would Phase need to render the enhanced image itself? Could Lilaq place the same axes around either result? A caption can identify the modulus levels. Any future labelling would belong in the Lilaq layout.
 
 ## Internal questions to keep separate from the API
 
@@ -142,6 +212,6 @@ The current Typst examples call `phase_rgb` directly with four CBOR arguments. T
 
 ## Where to resume
 
-The [portrait contract](../../openspec/specs/phase-portraits/spec.md) describes existing sampling and colour. [Grid geometry](../../crates/core/src/sampling/grid.rs) and [row execution](../../crates/core/src/execution.rs) feed [portrait rendering](../../crates/core/src/rendering/portrait.rs). Numerical rows and image rows run in opposite vertical directions. [Region tests](../../crates/core/tests/regions.rs) check independent renders against the full image. The current [CLI](../../openspec/specs/cli-rendering/spec.md) and [plugin](../../openspec/specs/typst-plugin/spec.md) specs describe today's external behaviour.
+The [portrait contract](../../openspec/specs/phase-portraits/spec.md) describes existing sampling and colour. [Grid geometry](../../crates/core/src/sampling/grid.rs) and [row execution](../../crates/core/src/execution/mod.rs) feed [portrait rendering](../../crates/core/src/rendering/portrait.rs). Numerical rows and image rows run in opposite vertical directions. [Region tests](../../crates/core/tests/regions.rs) check independent renders against the full image. The current [CLI](../../openspec/specs/cli-rendering/spec.md) and [plugin](../../openspec/specs/typst-plugin/spec.md) specs describe today's external behaviour.
 
-Discuss the examples with the maintainer before treating any of these choices as requirements. An eventual OpenSpec proposal can distinguish agreed behaviour, remaining questions and deferred scope.
+Use the reviewed examples as inputs to TASK-007 and TASK-008. A future OpenSpec proposal should identify any changes to the existing contract, including the treatment of exceptional samples, for review before development.

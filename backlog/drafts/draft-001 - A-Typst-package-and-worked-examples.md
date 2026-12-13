@@ -4,7 +4,7 @@ title: A Typst package and worked examples
 status: Draft
 assignee: []
 created_date: '2026-12-12T06:39:06Z'
-updated_date: '2026-12-12T11:25:18Z'
+updated_date: '2026-12-13T03:11:53Z'
 labels:
   - typst
   - api
@@ -29,7 +29,7 @@ The Phase maintainer favours Lilaq for its development direction and expected pe
 
 Can the same figure layout also frame an image rendered by Phase? An enhanced portrait may show different modulus levels at the same phase, which a colour map keyed only by phase cannot express. Compare both approaches on the same domain and resolution. Check the colours near the phase wrap, the alignment of the axes with the samples, and the time and memory needed to compile the complete Typst figure. Use the current `phase_rgb` example as a baseline.
 
-- Which parts of the figure can Lilaq handle, and which would Phase need to draw? Consider axes, ticks and labels for both real–imaginary and radius–angle grids.
+- How would the Typst layout handle axes and ticks for both real–imaginary and radius–angle grids? Keep labelling out of the plugin. If labels are added later, use Lilaq for them (TASK-006, doc-002).
 - How should the colour bar explain the phase of the output? A custom circular colour bar could show how −π and π meet. Leave its design for later and consider how to explain any extra cues in an enhanced portrait (doc-002).
 
 The Lilaq developer welcomes feature suggestions. If a missing tool becomes a significant blocker, capture a minimal example and the desired figure for a possible upstream request.
