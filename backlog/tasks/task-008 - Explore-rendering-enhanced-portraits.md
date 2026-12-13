@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:36:26Z'
+updated_date: '2026-12-13T09:40:20Z'
 labels:
   - discussion
   - rendering
@@ -114,4 +114,16 @@ Checked the illustrative pair at 384 × 384 using 2 × 2 subpixel centres, bound
 Illustration for Question 6/12 — Explicit phase contours
 
 For z, a single 350° ray shades forward through 0° to 20°. Adding 10° compresses the first band to 20° of angular width. The second runs from 10° to 40°. Checked equivalent starts of −10° and 350°, continuity through 0°, and full brightness at the unselected ends of the bands. The illustrative brightness at 0° is 13/15 with one ray and 0.9 with both. Checked the three appearance choices in full and cropped views.
+
+Question 6/12 — Single phase contour
+
+The maintainer prefers line and directional shading by default for explicit phase contours as well as modulus contours. Retain independent styling controls for the two families.
+
+Illustration for Question 7/12 — Fading across resolutions
+
+Compare z^6 and 1/z^6 on [−2, 2]², with 12 phase levels and modulus ratio exp(π/6). Both have 72 rays and local spacing πr/36 for radius r in pixels. The reference half-width of 0.007 input units scales in pixels with resolution. Keep all levels fixed. Compare full contrast with two ways of fading ordinary lines and shading towards the phase colours. Use a smooth cubic transition between the two thresholds.
+
+At 128 × 128 both examples of fading use spacings from 2 to 4 pixels. At 256 × 256, A keeps 2 to 4 pixels and B doubles the thresholds to 4 and 8 pixels. At unit radius, local spacing rises from about 2.79 to 5.59 pixels. The retained contrast rises from about 35% to 100% under A and remains about 35% under B. These are illustrative settings.
+
+Checked the computed portraits for both functions at both resolutions with 1 × 1, 2 × 2 and 8 × 8 subpixel centres. The two fading variants matched byte for byte at 128 and differed at 256 in all cases. At both sizes, outer samples retained full contrast and inner samples showed the underlying phase colours under both fading rules. Inspected the z^6 comparisons at 2 × 2. This illustration uses the known geometry and does not measure renderer performance.
 <!-- SECTION:NOTES:END -->
