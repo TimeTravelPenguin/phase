@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:04:47Z'
+updated_date: '2026-12-13T09:18:15Z'
 labels:
   - discussion
   - rendering
@@ -90,4 +90,14 @@ The discussion compared f(z) = z + 1/2 and g(z) = if(z, 3/2, 1/2). Start with 25
 Example for Question 3/12 — Unresolved crossings
 
 Using the existing WASM eval_points in Typst, h(z) = 3/2 − exp(−256z) and g both returned 0.5, 1.5, 1.5, 1.5, 1.5 at real inputs 0, 0.25, 0.5, 0.75 and 1 after rounding. At ln(2)/256 ≈ 0.0027076061740622863 the plugin returned 1 for h and 1.5 for g. Along this segment h genuinely crosses modulus 1 while g skips it. A policy for ambiguous crossings at the refinement limit remains open.
+
+Question 3/12 — Unresolved crossings
+
+The maintainer provisionally favours A. Suppress a suspected false line if bounded refinement leaves the crossing uncertain. Keep B, drawing the estimated line anyway, as a possible override to evaluate with hands-on comparisons. The override and the final default remain open until the behaviour can be tried. No detection rule, threshold or interface was chosen.
+
+Illustration for Question 4/12 — Shading at a jump
+
+Compare two maps with the same input phase. For nonzero z with radius r and angle θ, the first modulus is 1 + 0.2 tanh(k(r − 1)), with k = 2 + 510 max(0, sin θ)^6. The second jumps at radius 1 from 0.8 inside to 1.2 outside. Only the first has a unit contour. As an illustration, flag a crossing when neither of two radial probes at 1 ± δ comes within 0.1 of unit modulus. For δ = 1/512 the first map loses about 14% of the circle under A. At δ = 1/2048 the full circle returns. The second map remains flagged everywhere for both spacings. B draws both circles.
+
+With directional shading from the sampled modulus alone, the jump still changes brightness from 1 to about 0.837 across the circle under A. This follows the reference logarithmic ramp starting at 0.75 with ratio exp(π/6). The comparison uses known geometry to illustrate the policies and makes no claim about the reliability of a general detector.
 <!-- SECTION:NOTES:END -->
