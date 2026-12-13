@@ -1,0 +1,43 @@
+name: Incorrect result or rendering
+description: Report a numerical error, incorrect colour or misplaced feature in a plot.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove Symbolica licence keys and other credentials from examples.
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal example
+      description: |
+        Include the expression and the points you evaluated. For a plot, include
+        the domain and image dimensions. A command or short code sample is sufficient.
+      placeholder: |
+        phase-cli render 'z' --real -1 1 --imag -1 1 --width 3 --height 3 -o portrait.png
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed result
+      description: Identify the affected point or region. Include the computed value or attach the original image if available.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Explain the discrepancy. A known value, calculation or reference image can help.
+      placeholder: For the example above, the top centre pixel represents z = i, so its phase should be π/2.
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Version and interface
+      description: Include the Phase version or commit and whether you used Typst, the CLI or Rust.

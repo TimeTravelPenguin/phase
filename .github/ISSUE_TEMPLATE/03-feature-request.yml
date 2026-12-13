@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose a specific addition or change to Phase.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What are you trying to achieve, and where does the current workflow fall short?
+    validations:
+      required: true
+
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Proposed behaviour
+      description: Describe what you would like Phase to do and how you would use it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Example or reference
+      description: Include a sample command, Typst snippet, sketch, publication or related discussion if helpful.

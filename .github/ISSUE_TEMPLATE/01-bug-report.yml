@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a crash, build failure, performance regression or other software defect.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For incorrect values or plots, use **Incorrect result or rendering**.
+        Remove Symbolica licence keys and other credentials from commands and logs.
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behaviour
+      description: What happened? Include the error message or relevant timings, if available.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest command, Typst document or Rust example that triggers the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What did you expect Phase to do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your operating system, Phase version or commit, and relevant Typst or Rust versions.
+      placeholder: If this used to work, include the last known working version.

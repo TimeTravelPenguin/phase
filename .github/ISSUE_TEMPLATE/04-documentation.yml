@@ -1,0 +1,25 @@
+name: Documentation issue
+description: Report an error, unclear explanation, missing topic or outdated example.
+labels: [documentation]
+body:
+  - type: textarea
+    id: location
+    attributes:
+      label: Page or section
+      description: Link to the relevant section or describe where you expected to find the information.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is incorrect, unclear or missing? If an example fails, include the error message with any credentials removed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction
+      description: Provide revised wording, a working example or a reference if available.
