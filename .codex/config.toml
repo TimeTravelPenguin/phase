@@ -1,0 +1,7 @@
+default_permissions = "phase"
+
+[permissions.phase]
+extends = ":workspace"
+
+[permissions.phase.filesystem.":workspace_roots"]
+".git" = "write"
