@@ -3,7 +3,7 @@ id: doc-002
 title: Enhanced portraits and level sets
 type: other
 created_date: '2026-12-12T06:34:49Z'
-updated_date: '2026-12-13T08:41:42Z'
+updated_date: '2026-12-13T10:09:38Z'
 tags:
   - enhanced-portraits
   - level-sets
@@ -12,12 +12,12 @@ tags:
 
 **Discussion notes · 12–13 December 2026**
 
-The maintainer reviewed the mathematical examples in TASK-006 and the public interface choices in TASK-007. These working preferences guide the rendering discussion in TASK-008. The existing [portrait contract](../../openspec/specs/phase-portraits/spec.md) still describes current behaviour.
+The maintainer reviewed the mathematical examples in TASK-006, the public interface in TASK-007 and the rendering trade-offs in TASK-008. The existing [portrait contract](../../openspec/specs/phase-portraits/spec.md) still describes current behaviour.
 
 | Task | Discussion and next steps |
 | --- | --- |
 | TASK-007 · Public interface | Reviewed the examples, validation rules and compatibility trade-offs below. The names and signatures are illustrative. |
-| TASK-008 · Rendering | How accurately can Phase draw and shade isolated or crowded contours near zeros, poles, discontinuities and critical points? What are the costs on native and WASM targets? |
+| TASK-008 · Rendering | Reviewed sampling, visibility, exceptional cases and memory. See the [rendering review](#rendering-review-for-task-008) for the working choices and remaining checks. |
 | TASK-009 · Future development | Present a complete implementation plan, including proposed contract changes, and obtain explicit maintainer approval before implementation. |
 
 Related drafts cover Typst packaging (DRAFT-001), precomputed matrices (DRAFT-002) and sampling quality (DRAFT-003).
@@ -289,7 +289,7 @@ Pixel colours can change even if signatures stay the same. The current contract 
 
 [The Typst package draft](<../drafts/draft-001 - A-Typst-package-and-worked-examples.md>) considers using Lilaq to colour a grid of phase values. For `f(z) = z`, the points `1` and `2` have the same phase, but only the first lies on the unit circle. Could a separate layer mark that circle accurately, or would Phase need to render the enhanced image itself? Could Lilaq place the same axes around either result? A caption can identify the modulus levels. Any future labelling would belong in the Lilaq layout.
 
-## Internal questions to keep separate from the API
+## Original rendering questions for TASK-008
 
 - Which information must survive evaluation? The current [colour function](../../crates/core/src/rendering/colour.rs) maps the argument to RGB8. Two positive real values such as 1 and 2 have the same colour but lie on different modulus levels. Where would a renderer still have access to the required information?
 - How should a renderer tell a true level crossing from an angular wrap, a pole, an undefined sample or a discontinuous conditional? What happens near a critical point or a constant region? Would any idea rely on a complex derivative or assume holomorphic input?
@@ -298,8 +298,47 @@ Pixel colours can change even if signatures stay the same. The current contract 
 - What belongs in shared Rust, and what belongs at the native or Typst boundary? How would we compare quality, elapsed time, full Typst compile cost and memory for plausible approaches?
 - What would give reviewers confidence in the result? Consider analytically known levels, examples where a level should be absent, visual comparisons at publication size, joins between strips and regression checks for ordinary portraits.
 
+## Rendering review for TASK-008
+
+The [twelve questions and worked examples](<../tasks/task-008 - Explore-rendering-enhanced-portraits.md>) record the maintainer’s preferences. The illustrations used known geometry. A renderer still has to infer that geometry from samples.
+
+### Working choices
+
+| Questions | Working choice | What to verify |
+| --- | --- | --- |
+| 1 · Coordinates | For both ordinary and enhanced images, the bounds describe pixel edges. Sample pixel centres, including the midpoint on a one-pixel axis. Numerical grids keep their endpoints and the lower bound on a one-sample axis. | A five-pixel image over [−2, 2] has centres at −1.6, −0.8, 0, 0.8 and 1.6. Review changes to ordinary images and existing tests explicitly. |
+| 2 · Sampling | Allow bounded adaptive refinement. | Vary the starting grid and refinement limit. A small closed loop can fit entirely between probes. |
+| 3–4 · Jumps | Provisionally suppress a suspected false line when uncertainty persists. Keep shading from actual samples. | Revisit the possible override to draw the line and the remaining brightness edge at a jump. Compare with a steep continuous crossing. |
+| 5–6 · Appearance | Default to a line and directional shading for either family, including a single level. Keep the controls independent. | Check opposite shading directions for `z` and `1/conj(z)`. A 350° band passes through 0° without a new edge. |
+| 7–8 · Crowding | Fade each family independently. For a fixed physical figure size, provisionally scale the spacing thresholds with resolution. Preserve highlights and allow full contrast. | Compare preview and print sizes for `z^6` and `1/z^6`. Highlight the unit contour amongst crowded rings. Check that fading changes visibility alone. |
+| 9 · Polar boundaries | Wrap angular neighbours for a positive whole number of turns only. Keep radial edges independent. | Compare 360°, 450° and 720°. For `z − 1` at input angle 0°, only radii above 1 belong to the 0° output contour. The origin and single-row views need explicit tests. |
+| 10 · Critical points | Preserve genuine crossings at a single stroke opacity. | The reference saddle at `1 − √3` has two branches at 180°. A constant function on a level should have no interior stroke. |
+| 11 · Memory | Reuse a bounded number of rows. Preserve identical RGB8 bytes for independent regions and the corresponding full-image slice on each target. | Render a crossing exactly at a strip boundary, reverse the processing order and vary worker counts. |
+| 12 · Quality defaults | Let the CLI and Typst supply the same defaults for now. Pass resolved settings to the shared renderer. | Revisit defaults at the interface boundaries once both workflows can be tried. Sampling budgets, preview controls and cross-target numerical tolerances remain open. |
+
+### Where the renderer needs complex values
+
+The [evaluator](../../crates/core/src/evaluation/mod.rs) visits up to eight complex values at once and excludes padded samples from the final partial batch. Conditional expressions run one sample at a time. Today the renderer immediately converts each value to RGB8. Both 1 and 2 become red, so the finished image cannot identify a unit modulus contour.
+
+Keep complex values available in shared Rust until the renderer has classified exceptional samples, located the requested levels and estimated their coverage. A bounded row buffer can supply neighbouring values across batch boundaries. Use global pixel coordinates for refinement so changing a strip boundary cannot change a sampling decision. Combine subpixel colours before rounding to RGB8. The [native stream](../../crates/core/src/execution/native.rs) can send completed strips to the PNG encoder. The [Typst plugin](../../crates/wasm/src/lib.rs) still returns a complete RGB8 image.
+
+### Alternatives and costs
+
+- **Individual samples** suffice for evaluating a brightness ramp. A fixed tolerance in output modulus can give very different stroke widths across the picture. The reference illustration uses the derivative to estimate width at regular analytic points. The derivative vanishes at the saddle and is unavailable for some maps.
+- **Neighbouring samples** supply estimates of change in the two displayed directions. Check phase differences around the circle. For example, moving from 179° to −179° need not cross 0°. Interpolating across a discontinuity can invent a line.
+- **Uniform supersampling** gives predictable work. A 600² image with 2 × 2 samples per pixel takes 1,440,000 evaluations before any repeated boundary work. **Adaptive refinement** can concentrate extra evaluations near candidate contours. It must also handle crowded cells, missed features and the cost of regrouping samples for batched evaluation.
+- **Full-grid storage** takes 256 MiB for one complex value per pixel at 4096². Three rolling rows take 192 KiB per worker. With one row of overlap on each interior edge, independent 64-row strips repeat about 3.08% of base evaluations. These figures exclude refinement and evaluator storage. The complete WASM RGB8 result adds 48 MiB at this size.
+
+### Verification for TASK-009
+
+The existing plugin returned `(∞, NaN)` for `1/z` at zero in a Typst check. Define which exceptional colour takes precedence for mixed components. A numerical result alone cannot establish that the input is a mathematical pole. Check signed zero, non-finite values, missed singularities and very small finite values separately.
+
+Compare the simple grid, uniform supersampling and bounded refinement against known geometry and a dense reference. Include the isolated bands, line widths, highlights, critical crossing and polar seam above. At a 600 × 144 strip join, `z` on [1, 2] × [−1, 1] places the 0° contour exactly between rows 71 and 72. Keep only the requested rows in the output.
+
+Measure native evaluation and PNG output separately from full Typst compiles. Record actual evaluations, peak memory, plugin size and end-to-end times with matched workloads. The [historical measurements](<doc-001 - Image-optimisation-evidence-and-open-questions.md>) cover ordinary portraits. Enhanced rendering costs remain unmeasured.
+
 ## Where to resume
 
 The [portrait contract](../../openspec/specs/phase-portraits/spec.md) describes existing sampling and colour. [Grid geometry](../../crates/core/src/sampling/grid.rs) and [row execution](../../crates/core/src/execution/mod.rs) feed [portrait rendering](../../crates/core/src/rendering/portrait.rs). Numerical rows and image rows run in opposite vertical directions. [Region tests](../../crates/core/tests/regions.rs) check independent renders against the full image. The current [CLI](../../openspec/specs/cli-rendering/spec.md) and [plugin](../../openspec/specs/typst-plugin/spec.md) specs describe today's external behaviour.
 
-Use the reviewed examples to explore rendering alternatives in TASK-008. A future OpenSpec proposal should identify changes to existing contracts. Completing the discussions does not authorise implementation in TASK-009.
+[TASK-009](<../tasks/task-009 - Develop-and-verify-enhanced-portraits.md>) remains at the planning stage. Review proposed contract changes and a complete implementation plan with the maintainer before replacing any component. These discussions do not authorise implementation.
