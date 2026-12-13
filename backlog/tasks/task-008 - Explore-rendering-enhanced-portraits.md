@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:40:20Z'
+updated_date: '2026-12-13T09:46:08Z'
 labels:
   - discussion
   - rendering
@@ -126,4 +126,14 @@ Compare z^6 and 1/z^6 on [−2, 2]², with 12 phase levels and modulus ratio exp
 At 128 × 128 both examples of fading use spacings from 2 to 4 pixels. At 256 × 256, A keeps 2 to 4 pixels and B doubles the thresholds to 4 and 8 pixels. At unit radius, local spacing rises from about 2.79 to 5.59 pixels. The retained contrast rises from about 35% to 100% under A and remains about 35% under B. These are illustrative settings.
 
 Checked the computed portraits for both functions at both resolutions with 1 × 1, 2 × 2 and 8 × 8 subpixel centres. The two fading variants matched byte for byte at 128 and differed at 256 in all cases. At both sizes, outer samples retained full contrast and inner samples showed the underlying phase colours under both fading rules. Inspected the z^6 comparisons at 2 × 2. This illustration uses the known geometry and does not measure renderer performance.
+
+Question 7/12 — Fading across resolutions
+
+The maintainer chose B as the working default. When the resolution increases for the same domain, aspect ratio and physical figure size, scale the spacing thresholds with the resolution so the apparent extent of fading is preserved. Revisit this with a working renderer. In TASK-009, compare a Typst preview and a higher-resolution CLI image at the same physical size. Check for detail lost unnecessarily near zeros and poles. The threshold values and transition curve remain open.
+
+Illustration for Question 8/12 — Unequal spacing between families
+
+For z on [−2, 2]² at 320 × 320 with 3 × 3 samples per pixel, compare two ways of fading ordinary contours. A uses the local spacing within each family for its lines and shading. B applies the smaller visibility factor to both. The illustrative transition is 5 to 10 pixels at this resolution. For radius r in pixels, use r times the angular step in radians and r times the natural log of the modulus ratio as local spacings.
+
+With 96 rays and modulus ratio exp(π/6), the spacings at the unit circle are about 5.24 and 41.89 pixels respectively. Only A keeps the circle clearly visible. With 12 rays and ratio exp(π/48), A preserves the rays amongst crowded circles. Checked the illustrative images in both directions. With 12 rays and ratio exp(π/6), the two images matched byte for byte. No contours were highlighted in this comparison.
 <!-- SECTION:NOTES:END -->
