@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:18:15Z'
+updated_date: '2026-12-13T09:29:30Z'
 labels:
   - discussion
   - rendering
@@ -100,4 +100,8 @@ Illustration for Question 4/12 — Shading at a jump
 Compare two maps with the same input phase. For nonzero z with radius r and angle θ, the first modulus is 1 + 0.2 tanh(k(r − 1)), with k = 2 + 510 max(0, sin θ)^6. The second jumps at radius 1 from 0.8 inside to 1.2 outside. Only the first has a unit contour. As an illustration, flag a crossing when neither of two radial probes at 1 ± δ comes within 0.1 of unit modulus. For δ = 1/512 the first map loses about 14% of the circle under A. At δ = 1/2048 the full circle returns. The second map remains flagged everywhere for both spacings. B draws both circles.
 
 With directional shading from the sampled modulus alone, the jump still changes brightness from 1 to about 0.837 across the circle under A. This follows the reference logarithmic ramp starting at 0.75 with ratio exp(π/6). The comparison uses known geometry to illustrate the policies and makes no claim about the reliability of a general detector.
+
+Question 4/12 — Shading at a discontinuity
+
+Use A provisionally. If Phase suppresses an uncertain contour stroke, retain the directional shading computed from each actual sample. The maintainer considers this an unusual edge case and wants to revisit it once a working renderer is available. In TASK-009, compare the jump and steep continuous example at preview and print sizes with strokes suppressed, both with and without local shading suppression. Check whether readers mistake the remaining brightness edge for a genuine contour or see a distracting gap where shading was suppressed. Revisit the Question 3 override at the same time. Neither choice is final.
 <!-- SECTION:NOTES:END -->
