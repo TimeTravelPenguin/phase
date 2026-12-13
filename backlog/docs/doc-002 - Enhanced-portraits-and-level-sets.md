@@ -3,7 +3,7 @@ id: doc-002
 title: Enhanced portraits and level sets
 type: other
 created_date: '2026-12-12T06:34:49Z'
-updated_date: '2026-12-13T04:18:05Z'
+updated_date: '2026-12-13T04:40:04Z'
 tags:
   - enhanced-portraits
   - level-sets
@@ -191,11 +191,15 @@ Earlier discussions asked whether “enhanced” requires both phase and modulus
 - What should happen for zero modulus, negative or non-finite values, duplicates, an empty selection, very dense levels or levels absent from the visible domain? Which cases deserve an error or a warning?
 - Which cues would distinguish families and intersections? Are labels, legends, contrast, line weight or some other treatment needed? What should remain stable across zoom, resolution and final document size?
 
-## Public interface questions
+## Public interface discussion for TASK-007
 
-Which of Typst, the plugin exports, the CLI and the Rust API need to expose this behaviour? What would a minimal call and a deliberately customised call look like in the chosen surfaces? Can the same intent be expressed consistently? How should errors reach a user? What should an existing ordinary call produce if nothing new is specified?
+**Portrait features.** An author should be able to reproduce any portrait from Typst with the native CLI and vice versa. This includes level selection, directional shading, highlighting and styling. For example, the same 12 phase levels and highlighted unit modulus contour should be available for a document preview and a high-resolution print render.
 
-The current Typst examples call `phase_rgb` directly with four CBOR arguments. That export returns raw RGB8. The CLI writes a PNG. The package wrapper, option spelling, data representation and public defaults remain open. A general Typst package and matrix input remain separate draft topics.
+**CLI.** The two goals are bulk generation and faster rendering. TASK-010 explores building several plots together. Native optimisations can help with large, high-resolution portraits that are costly to render through WASM.
+
+**Typst package.** The planned package will call the WASM plugin and compose figures with axes and colour bars. Today the Typst examples call `phase_rgb` directly with four CBOR arguments and receive raw RGB8 pixels. The CLI writes PNG files. The CLI and plugin share responsibility for the raster portrait. The Typst package composes the finished figure, keeping axes, ticks and text as vector elements when placing a portrait in a PDF. Standalone decorated CLI output could be revisited later.
+
+**Further questions.** How should each interface express ordinary and customised portraits? What should the public Rust API expose? How should errors reach the author, and how should existing ordinary calls behave? Precomputed matrix input remains a separate draft topic.
 
 ### Can ordinary and enhanced portraits share a Typst layout?
 
