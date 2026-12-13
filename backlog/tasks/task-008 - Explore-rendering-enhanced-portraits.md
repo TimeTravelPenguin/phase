@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T10:02:24Z'
+updated_date: '2026-12-13T10:05:24Z'
 labels:
   - discussion
   - rendering
@@ -170,4 +170,14 @@ At 600 × 144 the native 128 KiB RGB8 target gives two 72-row strips. With the p
 One illustrative method keeps three reusable complex rows per worker and reads a neighbouring row beyond each interior edge. Use global coordinates and deterministic local refinement so results are independent of job order. This model assumes one sample per pixel before refinement, two f64 components per sample, and a one-row neighbourhood. Wider strokes or more distant probes may need more context. A sequential pass can reuse rows across joins.
 
 At 4096² a full field is 256 MiB of complex samples alone. Three rows take 192 KiB per worker. Independent 10-row jobs with one extra row per interior edge use 120 KiB of RGB8 per worker and repeat 818 rows across 409 joins, or 3,350,528 extra samples (19.97%). At 64 rows per job, RGB8 costs 768 KiB per worker and 63 joins repeat 516,096 samples (3.08%). These are calculated examples, excluding evaluator workspaces, adaptive samples, codecs and host storage. The existing WASM portrait output alone is another 48 MiB at 4096². It can use a sequential pass internally. No elapsed-time claim or strip size decision is implied.
+
+Question 11/12 — Bounded working memory
+
+The maintainer chose A. Prefer reusable rolling rows and bounded local sampling for enhanced portraits. Accept some repeated evaluations at region boundaries. Retain byte-for-byte agreement between independent regions and the corresponding full render on the same target with the same settings. A full complex grid must not be required. The number of rows, strip sizes and reuse across workers remain to be tested. The plugin still needs room for its complete RGB8 result.
+
+Context for Question 12/12 — Quality defaults across targets
+
+A 600 × 600 portrait needs 360,000 base evaluations for one sample per pixel or 1,440,000 for 2 × 2 before any adaptive probes or repeated boundary work. Sample counts do not translate directly into elapsed time. Ordinary expressions use batches of eight and conditionals use scalar evaluation. Grouping additional points, inactive lanes and the fraction of pixels needing refinement matter.
+
+For context, doc-001 reports median fresh process times of 12.14 ms for a single-threaded CLI PNG and 267.04 ms for the full Typst plugin-to-PDF compile at 600² on revision 1918a67. These are historical ordinary portraits with different end-to-end costs. They neither isolate plugin evaluation time nor predict enhanced rendering performance. TASK-007 calls for reproducible portraits across interfaces. Whether the default quality settings should match is a separate question.
 <!-- SECTION:NOTES:END -->
