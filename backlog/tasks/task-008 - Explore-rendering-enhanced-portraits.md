@@ -1,11 +1,11 @@
 ---
 id: TASK-008
 title: Explore rendering enhanced portraits
-status: In Progress
+status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T10:05:24Z'
+updated_date: '2026-12-13T10:11:06Z'
 labels:
   - discussion
   - rendering
@@ -33,22 +33,22 @@ Phase currently maps each evaluated value to an RGB8 colour. Different moduli ca
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The review relates proposed behaviour to the existing evaluation, sampling, rendering and output boundaries on native and WASM, including what information is available at each point.
-- [ ] #2 Examples expose likely failure modes such as false lines at a phase wrap, zeros or poles, discontinuities, polar seams, and joins between independently rendered strips.
-- [ ] #3 The record compares accuracy, extra evaluations, memory and end-to-end costs, identifies tests with known mathematical outcomes and lists assumptions that need verification before choosing an approach.
+- [x] #1 The review relates proposed behaviour to the existing evaluation, sampling, rendering and output boundaries on native and WASM, including what information is available at each point.
+- [x] #2 Examples expose likely failure modes such as false lines at a phase wrap, zeros or poles, discontinuities, polar seams, and joins between independently rendered strips.
+- [x] #3 The record compares accuracy, extra evaluations, memory and end-to-end costs, identifies tests with known mathematical outcomes and lists assumptions that need verification before choosing an approach.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria have been satisfied and verified.
-- [ ] #2 Changes have been reviewed for correctness, maintainability and consistency with existing conventions.
-- [ ] #3 Relevant tests have been added or updated, and all applicable tests pass.
-- [ ] #4 Compatibility with native and WASM targets has been verified where applicable.
-- [ ] #5 Relevant documentation, examples and OpenSpec specifications have been updated where applicable.
-- [ ] #6 Performance-related changes are supported by reproducible benchmark results where applicable.
-- [ ] #7 Outstanding limitations, unresolved questions and follow-up work have been documented.
-- [ ] #8 A final summary records the outcome, significant decisions and verification results.
-- [ ] #9 All new or modified code matches style requirements and is appropriately documented.
+- [x] #1 All acceptance criteria have been satisfied and verified.
+- [x] #2 Changes have been reviewed for correctness, maintainability and consistency with existing conventions.
+- [x] #3 Relevant tests have been added or updated, and all applicable tests pass.
+- [x] #4 Compatibility with native and WASM targets has been verified where applicable.
+- [x] #5 Relevant documentation, examples and OpenSpec specifications have been updated where applicable.
+- [x] #6 Performance-related changes are supported by reproducible benchmark results where applicable.
+- [x] #7 Outstanding limitations, unresolved questions and follow-up work have been documented.
+- [x] #8 A final summary records the outcome, significant decisions and verification results.
+- [x] #9 All new or modified code matches style requirements and is appropriately documented.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -180,4 +180,22 @@ Context for Question 12/12 — Quality defaults across targets
 A 600 × 600 portrait needs 360,000 base evaluations for one sample per pixel or 1,440,000 for 2 × 2 before any adaptive probes or repeated boundary work. Sample counts do not translate directly into elapsed time. Ordinary expressions use batches of eight and conditionals use scalar evaluation. Grouping additional points, inactive lanes and the fraction of pixels needing refinement matter.
 
 For context, doc-001 reports median fresh process times of 12.14 ms for a single-threaded CLI PNG and 267.04 ms for the full Typst plugin-to-PDF compile at 600² on revision 1918a67. These are historical ordinary portraits with different end-to-end costs. They neither isolate plugin evaluation time nor predict enhanced rendering performance. TASK-007 calls for reproducible portraits across interfaces. Whether the default quality settings should match is a separate question.
+
+Question 12/12 — Quality defaults at the boundaries
+
+The maintainer chose A provisionally. Start with the same quality defaults in the CLI and Typst. Each interface supplies its defaults at the boundary, so they can be adjusted there after trying both workflows. Pass the resolved settings into shared rendering. An explicit lower-cost preview is an option to evaluate. No preset, sample count, refinement threshold or cross-target byte guarantee was chosen.
+
+Review and verification
+
+- AC 1. Traced Grid, visit_samples, visit_row, phase_color and the full and regional portrait paths. Reviewed scalar conditionals, batch padding, image order, native worker strips, PNG output, numerical CBOR and the complete WASM RGB8 buffer. The rendering review in doc-002 records what must remain available before colour conversion.
+- AC 2. Verified the discussion illustrations with local calculation and interaction checks. Used the current Typst plugin to check grid coordinates, identical RGB8 at different moduli, jumps and steep crossings, the phase wrap, polar edges, the saddle and both rows at a strip join. At the origin, 1/z returned (+∞, NaN) and the ordinary plugin produced red. Settle the mixed exceptional-value rule during contract review.
+- AC 3. Compared neighbouring samples, uniform and adaptive sampling, analytic derivatives and storage choices. Verified the example row counts, memory arithmetic and zoom widths. Checked the 1 to 1.2 compressed logarithmic band midpoint, the gap before 2, and four unit-modulus samples of z^6 for a highlight test. Separate actual evaluation counts, native PNG performance and full Typst compile times in future trials. All enhanced-render costs here are estimates. No enhanced renderer has been measured.
+- All twelve questions are recorded. All 19 links and image references in doc-002 resolved. Checked the nine interactive illustrations, the signed documentation changes, whitespace and Backlog diagnostics. This spike changed records and contributor guidance only. No production code, dependency, public contract or benchmark changed. Rust tests, rebuilds, OpenSpec changes and performance regression runs do not apply to this discussion.
+- Revisit suspected discontinuities, shading, fading at print size and boundary defaults with a working tool. Verify stroke widths, highlight precedence, numerical tolerances, refinement limits, memory bounds and target parity with real renders. TASK-009 still requires a complete reviewed plan and explicit approval before implementation.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Completed the 12-question rendering review in doc-002. The working direction uses pixel-centred portraits, bounded adaptive sampling, independent contour fading and reusable rows. The CLI and Typst initially supply matching quality defaults. Checked nine illustrations, existing Typst exports, analytical examples, memory estimates and documentation links. The discontinuity policy, fading thresholds, quality defaults and mixed non-finite colours need further review. No implementation or contract change was approved.
+<!-- SECTION:FINAL_SUMMARY:END -->
