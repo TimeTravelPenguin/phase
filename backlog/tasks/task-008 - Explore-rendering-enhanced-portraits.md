@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:52:08Z'
+updated_date: '2026-12-13T09:58:36Z'
 labels:
   - discussion
   - rendering
@@ -148,4 +148,14 @@ For f(z) = z − 1 at input angle 0°, the output has phase 0° for radius great
 With a 360-row pixel-centred view of [0°, 360°], the top and bottom centres are 359.5° and 0.5°. Checked these points through the existing Typst eval_points export. At radius 0.5 their principal output angles were approximately −179.50° and 179.50°. At radius 1.5 they were −1.50° and 1.50°. Only the second pair straddles the positive real ray.
 
 The illustration uses the known geometry with radius from 0 to 2. Shifting the [−180°, 180°] portrait by half its height gives the [0°, 360°] view. The illustrative eight-row stroke at 0° splits into four rows at each edge. Checked both phase levels and the shifted image bytes. This is an example for review, not a test of an enhanced plugin.
+
+Question 9/12 — Polar edges
+
+The maintainer agrees that opposite angular edges act as neighbours when the displayed span is a positive whole number of turns. Split a stroke on that seam naturally between the edges. Keep the edges independent for other spans, including a full turn plus a fractional turn. Never wrap the radial axis. This concerns input geometry. Output phase stays periodic on every domain. Test 360°, 720°, partial and 450° views, including independent strips at the seam. Floating-point recognition of whole turns remains to be specified.
+
+Illustration for Question 10/12 — A critical crossing
+
+For f(z) = (z − 1)/(z² + z + 1), the imaginary part is y(3 − |z − 1|²)/|z² + z + 1|² away from the poles. Near z = 1 − √3, the real axis and the circle |z − 1| = √3 both map to negative reals. The derivative vanishes at their crossing, but f is finite and nonzero there. In the existing Typst plugin, eval_points returned approximately −2.15470054 at the saddle. Checked seven points along the two branches, including the saddle. All had negative real parts and imaginary parts below 1e−12 in absolute value. The imaginary signs alternated around four nearby quadrants.
+
+The comparison uses the exact branches within a 1.44 × 1.44 crop around the saddle. A keeps their strokes continuous with a single opacity at the crossing. B applies the previous illustrative fade to the distance to the other branch and leaves a gap. This is an illustrative comparison. Detection of true crossings from finite samples remains to be verified.
 <!-- SECTION:NOTES:END -->
