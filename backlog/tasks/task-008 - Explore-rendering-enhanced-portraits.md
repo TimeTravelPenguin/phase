@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:58:36Z'
+updated_date: '2026-12-13T10:02:24Z'
 labels:
   - discussion
   - rendering
@@ -158,4 +158,16 @@ Illustration for Question 10/12 — A critical crossing
 For f(z) = (z − 1)/(z² + z + 1), the imaginary part is y(3 − |z − 1|²)/|z² + z + 1|² away from the poles. Near z = 1 − √3, the real axis and the circle |z − 1| = √3 both map to negative reals. The derivative vanishes at their crossing, but f is finite and nonzero there. In the existing Typst plugin, eval_points returned approximately −2.15470054 at the saddle. Checked seven points along the two branches, including the saddle. All had negative real parts and imaginary parts below 1e−12 in absolute value. The imaginary signs alternated around four nearby quadrants.
 
 The comparison uses the exact branches within a 1.44 × 1.44 crop around the saddle. A keeps their strokes continuous with a single opacity at the crossing. B applies the previous illustrative fade to the distance to the other branch and leaves a gap. This is an illustrative comparison. Detection of true crossings from finite samples remains to be verified.
+
+Question 10/12 — Preserve crossings
+
+The maintainer chose A. Keep both branches of a genuine crossing continuous, with a single application of stroke opacity at their intersection. The convergence of the branches at a saddle is insufficient reason to fade them. Distinguish a confirmed crossing from genuinely crowded levels and from the unresolved discontinuities in Question 3. A vanishing derivative alone cannot make this distinction. Check the rational saddle, a constant region with no line through its interior and a near miss in TASK-009.
+
+Example for Question 11/12 — Independent strips and sample storage
+
+At 600 × 144 the native 128 KiB RGB8 target gives two 72-row strips. With the proposed centre sampling, f(z) = z over [1, 2] × [−1, 1] has its 0° contour precisely at their join. The existing Typst eval_points export confirmed positive real parts and imaginary parts +1/144 and −1/144 across all 1,200 samples of rows 71 and 72. Searching for adjacent samples inside each strip alone misses this crossing. Test assembled bytes against a full render, including reversed and single-row requests, partial batches, the polar seam and different worker counts. Preserve invalid-range and untouched-buffer guarantees.
+
+One illustrative method keeps three reusable complex rows per worker and reads a neighbouring row beyond each interior edge. Use global coordinates and deterministic local refinement so results are independent of job order. This model assumes one sample per pixel before refinement, two f64 components per sample, and a one-row neighbourhood. Wider strokes or more distant probes may need more context. A sequential pass can reuse rows across joins.
+
+At 4096² a full field is 256 MiB of complex samples alone. Three rows take 192 KiB per worker. Independent 10-row jobs with one extra row per interior edge use 120 KiB of RGB8 per worker and repeat 818 rows across 409 joins, or 3,350,528 extra samples (19.97%). At 64 rows per job, RGB8 costs 768 KiB per worker and 63 joins repeat 516,096 samples (3.08%). These are calculated examples, excluding evaluator workspaces, adaptive samples, codecs and host storage. The existing WASM portrait output alone is another 48 MiB at 4096². It can use a sequential pass internally. No elapsed-time claim or strip size decision is implied.
 <!-- SECTION:NOTES:END -->
