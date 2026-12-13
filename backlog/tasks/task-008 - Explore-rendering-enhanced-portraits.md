@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T08:48:20Z'
+updated_date: '2026-12-13T08:50:54Z'
 labels:
   - discussion
   - rendering
@@ -72,4 +72,12 @@ Grid samples both endpoints of each multi-sample axis. A single sample uses the 
 The CLI streams RGB8 strips to its PNG encoder, targeting 128 KiB per worker with at least one complete row. The plugin returns the full RGB8 buffer. The separate numerical exports return complex values via CBOR. The region tests compare strips rendered in reverse order with a full image and exercise partial batches.
 
 Checked the existing WASM build from Typst using z on [−2, 2]² at 5 × 5. The middle row from eval has real coordinates −2, −1, 0, 1, 2. The last two pixels from phase_rgb both equal [255, 0, 0], though only 1 lies on the unit circle. Calling eval_points at the five pixel centres instead gave −1.6, −0.8, 0, 0.8, 1.6. At radius 1 over [−π, π] the two endpoint rows represent the same direction, with imaginary components of opposite sign around 1.22 × 10⁻¹⁶. These are observations about the existing plugin. No sampling convention has been chosen for new portraits.
+
+Question 1/12 — Portrait bounds
+
+The maintainer prefers the domain bounds to be the outer edges of the raster for both ordinary and enhanced portraits. With one sample per pixel, use the pixel centre. On [a, b] with N pixels the centre of pixel i is a + (i + 1/2)(b − a)/N for zero-based i. A single pixel uses the midpoint. Retain the endpoint-inclusive grid for numerical evaluation, including its lower-bound rule for a single sample. This would change the portrait contract and existing reference pixels. No implementation is authorised.
+
+Example for Question 2/12 — A crossing and a jump
+
+Checked the existing Typst plugin with eval_points on the real axis at 0, 0.25, 0.5, 0.75 and 1. The expression z + 1/2 returned 0.5, 0.75, 1, 1.25, 1.5. The conditional if(z, 3/2, 1/2) returned 0.5, 1.5, 1.5, 1.5, 1.5. With adjacent centres at 0 and 1, the samples agree at both centres. Only the first expression attains modulus 1. A midpoint sample distinguishes these cases. A finite sample set cannot rule out every possible jump or missed crossing.
 <!-- SECTION:NOTES:END -->
