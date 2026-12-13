@@ -3,7 +3,7 @@ id: doc-002
 title: Enhanced portraits and level sets
 type: other
 created_date: '2026-12-12T06:34:49Z'
-updated_date: '2026-12-13T04:40:04Z'
+updated_date: '2026-12-13T06:23:55Z'
 tags:
   - enhanced-portraits
   - level-sets
@@ -195,9 +195,83 @@ Earlier discussions asked whether “enhanced” requires both phase and modulus
 
 **Portrait features.** An author should be able to reproduce any portrait from Typst with the native CLI and vice versa. This includes level selection, directional shading, highlighting and styling. For example, the same 12 phase levels and highlighted unit modulus contour should be available for a document preview and a high-resolution print render.
 
+**Rust library.** Design `phase-core` for direct Rust callers as well as the CLI and WASM plugin. A documented standalone API helps keep portrait configuration and rendering independent of command-line arguments, plugin encoding and Typst layout. Whether to publish the crate remains open.
+
 **CLI.** The two goals are bulk generation and faster rendering. TASK-010 explores building several plots together. Native optimisations can help with large, high-resolution portraits that are costly to render through WASM.
 
 **Typst package.** The planned package will call the WASM plugin and compose figures with axes and colour bars. Today the Typst examples call `phase_rgb` directly with four CBOR arguments and receive raw RGB8 pixels. The CLI writes PNG files. The CLI and plugin share responsibility for the raster portrait. The Typst package composes the finished figure, keeping axes, ticks and text as vector elements when placing a portrait in a PDF. Standalone decorated CLI output could be revisited later.
+
+**Typst calls.** Use a single `portrait` function with optional enhancements. An ordinary call omits them. Provide constructors for structured arguments so authors can build and reuse settings without writing dictionaries by hand. The package can handle the underlying representation internally.
+
+**Contour constructors.** Provide separate constructors for phase and modulus selections. Authors can combine their results in an array and reuse it across plots. For example, a geometric modulus family with ratio 2 and reference 1 already contains the unit contour. A second selection can highlight that level without drawing it twice.
+
+**Selection validation.** Each constructor accepts at most one way of choosing levels. For phase, choose `count` or `levels`. For modulus, choose `ratio`, `step` or `levels`. If the author omits all selectors, use that family's defaults. An explicit `levels: ()` selects nothing. Reject conflicting selectors and identify them in the error. An illustrative diagnostic for `phase.phase-contours(count: 12, levels: (15deg,))` is “Choose either count or levels. To include both, use two phase contour selections.”
+
+```typst
+#let contours = (
+  phase.phase-contours(count: 12),
+  phase.phase-contours(levels: (15deg, 45deg)),
+)
+```
+
+**Contour styles.** Provide a dedicated constructor for appearance settings such as stroke and shading. Pass the resulting style to a phase or modulus constructor. Authors can reuse a style across selections and figures while defining the levels separately.
+
+**Style precedence.** Draw each shared level once. An explicit highlight takes precedence over an ordinary style regardless of order. Where priorities match, use the last declared style for the shared level. For example, a red selection of modulus levels 1 and 2 followed by a blue selection of 2 and 4 produces red at 1 and blue at 2 and 4. Reversing those selections changes only the colour at 2.
+
+**Combined defaults.** Provide a convenience constructor that returns the same array as `(phase.phase-contours(), phase.modulus-contours())`. It selects 12 phase levels and a modulus ratio of `exp(π/6)`. Authors can extend the array with additional selections or highlights.
+
+Illustrative Typst calls, with `domain` defined by the caller.
+
+```typst
+// Ordinary portrait
+#phase.portrait("z", domain: domain)
+
+// Combined defaults
+#phase.portrait("z", domain: domain, contours: phase.default-contours())
+
+// Combined defaults with a highlighted unit contour
+#let emphasis = phase.contour-style(stroke: 1pt + black)
+#let highlighted = (
+  ..phase.default-contours(),
+  phase.modulus-contours(levels: (1,), style: emphasis),
+)
+#phase.portrait("z", domain: domain, contours: highlighted)
+```
+
+The two families can also share a style while keeping their selections independent.
+
+```typst
+#let fine = phase.contour-style(stroke: 0.5pt + black, shading: true)
+#let contours = (
+  phase.phase-contours(count: 12, style: fine),
+  phase.modulus-contours(ratio: 2, style: fine),
+)
+#phase.portrait("z", domain: domain, contours: contours)
+```
+
+**Angular units in Typst.** Require Typst `angle` values for explicit phase levels, offsets and bounds. Convert them to radians with `.rad()` before passing them to the WASM plugin. Preserve full turns in the bounds. For example, `450deg` converts to `5π/2` while `90deg` converts to `π/2`. A contour count remains a positive integer.
+
+```typst
+#let regular = phase.phase-contours(count: 12, offset: 15deg)
+#let bounded = phase.phase-contours(count: 12, bounds: (300deg, 60deg))
+#let custom = phase.phase-contours(levels: (0deg, 45deg, 1rad))
+```
+
+**Angular units in the CLI.** Accept `deg` and `rad` suffixes for phase levels, offsets and bounds. Bare numbers denote radians. For example, `90deg` and `1.5707963267948966rad` specify the same offset as `1.5707963267948966`. Preserve the interval span when converting to radians. The existing `--angle` option describes the polar sampling domain and is unchanged by this choice.
+
+**CLI flags and project files.** Keep `phase-cli render` convenient for ordinary portraits and common contour selections. For advanced combinations, use the project configuration proposed in TASK-010, including projects with a single plot. For example, a project could request 12 phase levels, a geometric modulus family of ratio 2 and a separate highlight at modulus 1. The full CLI workflow should express the same portrait choices as Typst. The file format, schema, invocation and flag names remain open.
+
+```sh
+# Existing ordinary call
+phase-cli render "z" -o ordinary.png
+
+# Illustrative flags for a common selection
+phase-cli render "z" --phase-count 12 --modulus-ratio 2 -o enhanced.png
+```
+
+The project file supplies the requested settings. The companion file records the settings actually used for each rendered image.
+
+**Importing CLI portraits.** For a single render or a bulk build, support one companion file per PNG. The Typst package reads this file to find the image and recover the domain and colour settings used for the render, including defaults. This avoids repeating the bounds in Typst or relying on a project configuration that may have changed since the render. The file format remains open. Defer checksums. Authors will need to keep each image with its matching record.
 
 **Further questions.** How should each interface express ordinary and customised portraits? What should the public Rust API expose? How should errors reach the author, and how should existing ordinary calls behave? Precomputed matrix input remains a separate draft topic.
 

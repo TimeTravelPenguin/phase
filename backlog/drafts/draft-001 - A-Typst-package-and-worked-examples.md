@@ -4,7 +4,7 @@ title: A Typst package and worked examples
 status: Draft
 assignee: []
 created_date: '2026-12-12T06:39:06Z'
-updated_date: '2026-12-13T04:40:04Z'
+updated_date: '2026-12-13T04:59:44Z'
 labels:
   - typst
   - api
@@ -21,7 +21,7 @@ Phase needs a Typst package that calls the WASM plugin and composes the resultin
 
 The tracked example currently calls the plugin directly, passing CBOR arguments and interpreting the returned RGB8 bytes. A worked example should show how an author can make an ordinary portrait and then add enhancements through the package. The rational function `(z^3 + 1) / (z^3 - 1)` is available for comparison.
 
-TASK-007 covers the shared portrait controls and the relationship between the Typst package and CLI. Explore how an author could reuse a high-resolution native PNG in the same Typst layout, including how the package would obtain the domain and colour information needed for axes and colour bars.
+TASK-007 covers the shared portrait controls and the relationship between the Typst package and CLI. Include an example of importing a high-resolution PNG through its companion file. The Typst package uses the recorded domain and colour settings to place the image, axes and colour bar in the same layout as a plugin-rendered portrait. See doc-002 for the working choices.
 
 See benchmarks/portrait.typ, docs/src/index.md and openspec/specs/typst-plugin/spec.md.
 
