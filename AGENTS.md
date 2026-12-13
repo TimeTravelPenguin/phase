@@ -53,6 +53,11 @@ chat, continue from the last recorded question.
 
 ## Working on a change
 
+Treat the existing Phase implementation as a proof of concept. Any component
+or interface may be replaced if needed. Before implementing a replacement,
+present a complete implementation plan and obtain the maintainer's explicit
+approval. Agreement during exploration does not authorise implementation.
+
 1. Read the relevant Backlog guide and task. For a new change, run
    `openspec new change <name>` with a short kebab-case name. Use
    `openspec status --change <name> --json` and

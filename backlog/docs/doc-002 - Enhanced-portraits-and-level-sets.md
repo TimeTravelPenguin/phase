@@ -3,7 +3,7 @@ id: doc-002
 title: Enhanced portraits and level sets
 type: other
 created_date: '2026-12-12T06:34:49Z'
-updated_date: '2026-12-13T06:23:55Z'
+updated_date: '2026-12-13T08:41:42Z'
 tags:
   - enhanced-portraits
   - level-sets
@@ -12,13 +12,13 @@ tags:
 
 **Discussion notes · 12–13 December 2026**
 
-The maintainer reviewed the mathematical examples for TASK-006 on 12–13 December. These working preferences guide the next discussions in milestone m-1. The existing [portrait contract](../../openspec/specs/phase-portraits/spec.md) still describes current behaviour.
+The maintainer reviewed the mathematical examples in TASK-006 and the public interface choices in TASK-007. These working preferences guide the rendering discussion in TASK-008. The existing [portrait contract](../../openspec/specs/phase-portraits/spec.md) still describes current behaviour.
 
-| Follow-up | Questions left open |
+| Task | Discussion and next steps |
 | --- | --- |
-| TASK-007 · Public interface | How should Typst, the CLI and Rust express selections, units, styling and errors? |
+| TASK-007 · Public interface | Reviewed the examples, validation rules and compatibility trade-offs below. The names and signatures are illustrative. |
 | TASK-008 · Rendering | How accurately can Phase draw and shade isolated or crowded contours near zeros, poles, discontinuities and critical points? What are the costs on native and WASM targets? |
-| TASK-009 · Future development | Review the scope and proposed contract changes before implementing or verifying them. |
+| TASK-009 · Future development | Present a complete implementation plan, including proposed contract changes, and obtain explicit maintainer approval before implementation. |
 
 Related drafts cover Typst packaging (DRAFT-001), precomputed matrices (DRAFT-002) and sampling quality (DRAFT-003).
 
@@ -273,7 +273,17 @@ The project file supplies the requested settings. The companion file records the
 
 **Importing CLI portraits.** For a single render or a bulk build, support one companion file per PNG. The Typst package reads this file to find the image and recover the domain and colour settings used for the render, including defaults. This avoids repeating the bounds in Typst or relying on a project configuration that may have changed since the render. The file format remains open. Defer checksums. Authors will need to keep each image with its matching record.
 
-**Further questions.** How should each interface express ordinary and customised portraits? What should the public Rust API expose? How should errors reach the author, and how should existing ordinary calls behave? Precomputed matrix input remains a separate draft topic.
+### Compatibility before the first release
+
+The entire existing Phase implementation is a proof of concept. Any component or interface may be replaced if needed, including the CLI. No specific replacement has been approved. Before implementing one, present a complete implementation plan and obtain the maintainer’s explicit approval.
+
+For example, Rust currently calls `render_phase_rgb(&mut evaluator, domain, resolution)`. Keeping it alongside a new `render_phase_rgb_with` would preserve ordinary calls but give the library two entry points to document and maintain. A single configurable function could instead take `PortraitOptions::default()` for an ordinary portrait or caller-supplied options for an enhanced portrait. Existing Rust callers would then need to supply that argument. The same trade-off applies to keeping the four-input WASM export alongside a configurable export. Compatibility wrappers are optional.
+
+A plan proposing a change should identify affected callers and show how to migrate and verify them. For example, [the Typst benchmark](../../benchmarks/portrait.typ) encodes the expression, parameter name, domain and resolution separately as CBOR and expects raw RGB8. Changing that interface affects direct plugin callers, tests and examples. A CLI change could affect scripts and would need to address TASK-010’s existing single-plot compatibility criterion.
+
+Pixel colours can change even if signatures stay the same. The current contract specifies red for a NaN argument. TASK-006 proposes black for sampled zeros, white for infinities and neutral grey for NaN in both ordinary and enhanced portraits. This also needs explicit review.
+
+**Open details.** The exact Rust types, function names, WASM encoding, supported stroke settings and presentation of errors remain open. The CLI project schema belongs to TASK-010. The companion file format and the Typst layout remain undecided. Precomputed matrix input remains a separate draft topic.
 
 ### Can ordinary and enhanced portraits share a Typst layout?
 
@@ -292,4 +302,4 @@ The project file supplies the requested settings. The companion file records the
 
 The [portrait contract](../../openspec/specs/phase-portraits/spec.md) describes existing sampling and colour. [Grid geometry](../../crates/core/src/sampling/grid.rs) and [row execution](../../crates/core/src/execution/mod.rs) feed [portrait rendering](../../crates/core/src/rendering/portrait.rs). Numerical rows and image rows run in opposite vertical directions. [Region tests](../../crates/core/tests/regions.rs) check independent renders against the full image. The current [CLI](../../openspec/specs/cli-rendering/spec.md) and [plugin](../../openspec/specs/typst-plugin/spec.md) specs describe today's external behaviour.
 
-Use the reviewed examples as inputs to TASK-007 and TASK-008. A future OpenSpec proposal should identify any changes to the existing contract, including the treatment of exceptional samples, for review before development.
+Use the reviewed examples to explore rendering alternatives in TASK-008. A future OpenSpec proposal should identify changes to existing contracts. Completing the discussions does not authorise implementation in TASK-009.

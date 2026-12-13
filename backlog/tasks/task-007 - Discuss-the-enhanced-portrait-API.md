@@ -1,11 +1,11 @@
 ---
 id: TASK-007
 title: Discuss the enhanced portrait API
-status: In Progress
+status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T06:23:55Z'
+updated_date: '2026-12-13T08:42:48Z'
 labels:
   - discussion
   - api
@@ -33,22 +33,22 @@ How would a user express the level sets they want and recognise them in the resu
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The discussion compares user-facing examples for the agreed use cases, including ordinary calls and deliberate level selection. It identifies the affected surfaces and any differences between them.
-- [ ] #2 The record covers how users could communicate values and units, distinguish families, and understand empty, equivalent or invalid choices. Optional styling and defaults are explicitly discussed or deferred.
-- [ ] #3 The maintainer can review the alternatives, compatibility impacts and remaining questions without committing to a rendering algorithm.
+- [x] #1 The discussion compares user-facing examples for the agreed use cases, including ordinary calls and deliberate level selection. It identifies the affected surfaces and any differences between them.
+- [x] #2 The record covers how users could communicate values and units, distinguish families, and understand empty, equivalent or invalid choices. Optional styling and defaults are explicitly discussed or deferred.
+- [x] #3 The maintainer can review the alternatives, compatibility impacts and remaining questions without committing to a rendering algorithm.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 All acceptance criteria have been satisfied and verified.
-- [ ] #2 Changes have been reviewed for correctness, maintainability and consistency with existing conventions.
-- [ ] #3 Relevant tests have been added or updated, and all applicable tests pass.
-- [ ] #4 Compatibility with native and WASM targets has been verified where applicable.
-- [ ] #5 Relevant documentation, examples and OpenSpec specifications have been updated where applicable.
-- [ ] #6 Performance-related changes are supported by reproducible benchmark results where applicable.
-- [ ] #7 Outstanding limitations, unresolved questions and follow-up work have been documented.
-- [ ] #8 A final summary records the outcome, significant decisions and verification results.
-- [ ] #9 All new or modified code matches style requirements and is appropriately documented.
+- [x] #1 All acceptance criteria have been satisfied and verified.
+- [x] #2 Changes have been reviewed for correctness, maintainability and consistency with existing conventions.
+- [x] #3 Relevant tests have been added or updated, and all applicable tests pass.
+- [x] #4 Compatibility with native and WASM targets has been verified where applicable.
+- [x] #5 Relevant documentation, examples and OpenSpec specifications have been updated where applicable.
+- [x] #6 Performance-related changes are supported by reproducible benchmark results where applicable.
+- [x] #7 Outstanding limitations, unresolved questions and follow-up work have been documented.
+- [x] #8 A final summary records the outcome, significant decisions and verification results.
+- [x] #9 All new or modified code matches style requirements and is appropriately documented.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -125,5 +125,21 @@ Question 13/14 — Selection validation
 
 Accept at most one selection method per constructor. Phase uses count or explicit levels. Modulus uses ratio, step or explicit levels. Omission uses the requested family's defaults. Explicitly empty levels select nothing. Reject conflicting methods and direct the caller to combine separate selections.
 
-Question 14/14 — Open. Should the existing Rust and WASM function signatures remain available for ordinary calls alongside configurable entry points?
+Question 14/14 — Compatibility and approval
+
+The maintainer regards the whole existing implementation as a proof of concept. Any component or interface may be replaced if needed, including the CLI, Rust library and WASM exports. There is no blanket requirement to preserve signatures or add wrappers. Present a complete implementation plan and obtain explicit maintainer approval before implementing a replacement. No specific change was authorised. Recorded this rule in AGENTS.md for future discussions.
+
+Verification and scope
+
+- AC 1. Compared the ordinary and customised Typst and CLI examples in doc-002 and the Rust alternatives with the current core signature, plugin export, benchmark caller and CLI examples. DRAFT-001 covers figure composition.
+- AC 2. Reviewed defaults, empty and explicit levels, equivalent angles, invalid inputs, style precedence and overlapping selections against TASK-006. Checked 0°, 90°, 360° and 450° in Typst 0.15.1. All four Typst example blocks compiled against a temporary module with stub constructors. This checks syntax and argument composition only.
+- AC 3. Reviewed the existing RGB8 and four-input plugin contracts, impacts on callers, the exceptional-colour proposal, TASK-010's compatibility criterion and open choices. No rendering algorithm was selected. TASK-008 covers rendering alternatives.
+- All 12 local links and images in doc-002 resolved. Rechecked the reported PDF compile medians against the 144 timing records. The checksum experiment remains exploratory, with limitations recorded under question 3.
+- This task covers discussion and documentation only. No changes to executable code, dependencies, performance, tests or OpenSpec contracts. The code style, build, target execution and performance regression checks do not apply. No implementation has been approved.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Completed all 14 interface questions. Recorded shared raster features for the CLI and Typst, Typst figure composition, the public Rust library, contour selection and styling, and per-image metadata in doc-002. Checked examples with Typst stubs, verified angle conversions and links, and reviewed compatibility against current contracts. Any proof-of-concept component may be replaced after a complete implementation plan and explicit maintainer approval. Exact signatures and formats remain open. TASK-008 will explore rendering alternatives.
+<!-- SECTION:FINAL_SUMMARY:END -->
