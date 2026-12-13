@@ -5,7 +5,7 @@
 [![Documentation](https://img.shields.io/badge/documentation-736ad9)](https://TimeTravelPenguin.github.io/phase/)
 <!-- [![Test Status](https://github.com/USERNAME/phase/actions/workflows/run_tests.yml/badge.svg)](https://github.com/USERNAME/phase/actions/workflows/run_tests.yml) -->
 
-_Phase_ is a tool and package for Typst, aimed at providing fast, high-quality
+_Phase_ is both a CLI tool and package for Typst, aimed at providing fast, high-quality
 visualisations of complex-valued functions.
 
 > [!IMPORTANT]
@@ -116,6 +116,27 @@ The check exits with status 0 if Symbolica accepts the key and 1 if it is
 missing or rejected. Normal runs allow Symbolica's restricted mode when no
 key is configured. An empty or rejected key stops the run without trying
 another source.
+
+## Acknowledgement of AI Usage
+
+This project has employed the aid of AI for several parts of development. Primarily,
+project specifications and task tracking via the tools [OpenSpec] and [Backlog]. Given the
+complexity and scope, AI made this a significantly more manageable task. A project such as
+this one requires a lot of consideration and careful planning, and this is a task that is
+especially well-suited for AI.
+
+AI was used to assist in writing code, but primarily as a refactoring or optimisation
+tool. For the most part, parts of the project were either already written or planned. AI
+was then used to either reorganise code, solve errors, and to optimise and benchmark.
+Code generation without preexisting code only occurred after project specifications were
+completed and a complete implementation plan was made. This is a collaborative effort
+between maintainer and AI to iteratively plan the upcoming implementation.
+
+If you have any questions or concerns, please do not hesitate to reach out or open a
+discussion!
+
+[OpenSpec]: https://github.com/Fission-AI/OpenSpec
+[Backlog]: https://github.com/MrLesk/Backlog.md
 
 ## References
 
