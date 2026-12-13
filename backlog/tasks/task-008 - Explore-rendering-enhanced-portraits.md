@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:29:30Z'
+updated_date: '2026-12-13T09:36:26Z'
 labels:
   - discussion
   - rendering
@@ -104,4 +104,14 @@ With directional shading from the sampled modulus alone, the jump still changes 
 Question 4/12 — Shading at a discontinuity
 
 Use A provisionally. If Phase suppresses an uncertain contour stroke, retain the directional shading computed from each actual sample. The maintainer considers this an unusual edge case and wants to revisit it once a working renderer is available. In TASK-009, compare the jump and steep continuous example at preview and print sizes with strokes suppressed, both with and without local shading suppression. Check whether readers mistake the remaining brightness edge for a genuine contour or see a distracting gap where shading was suppressed. Revisit the Question 3 override at the same time. Neither choice is final.
+
+Question 5/12 — Single modulus contour
+
+The maintainer prefers a line with directional shading by default for a single explicit modulus level. Keep a line without shading available as a less common choice. For z and 1/conj(z), the unit circle and phase colours agree away from the origin. The shaded band extends outwards for z and inwards for 1/conj(z).
+
+Checked the illustrative pair at 384 × 384 using 2 × 2 subpixel centres, bounds [−2, 2]² and [−4, 4]², and ratios 1.25, exp(π/6) and e. Line-only pixels matched between the maps. At the geometric midpoints of the isolated bands the brightness matched the corresponding full-family illustration. No extra stroke appeared at the far edge of either isolated band. These comparisons use known geometry. Repeat them against the working renderer.
+
+Illustration for Question 6/12 — Explicit phase contours
+
+For z, a single 350° ray shades forward through 0° to 20°. Adding 10° compresses the first band to 20° of angular width. The second runs from 10° to 40°. Checked equivalent starts of −10° and 350°, continuity through 0°, and full brightness at the unselected ends of the bands. The illustrative brightness at 0° is 13/15 with one ray and 0.9 with both. Checked the three appearance choices in full and cropped views.
 <!-- SECTION:NOTES:END -->
