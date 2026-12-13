@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T09:46:08Z'
+updated_date: '2026-12-13T09:52:08Z'
 labels:
   - discussion
   - rendering
@@ -136,4 +136,16 @@ Illustration for Question 8/12 — Unequal spacing between families
 For z on [−2, 2]² at 320 × 320 with 3 × 3 samples per pixel, compare two ways of fading ordinary contours. A uses the local spacing within each family for its lines and shading. B applies the smaller visibility factor to both. The illustrative transition is 5 to 10 pixels at this resolution. For radius r in pixels, use r times the angular step in radians and r times the natural log of the modulus ratio as local spacings.
 
 With 96 rays and modulus ratio exp(π/6), the spacings at the unit circle are about 5.24 and 41.89 pixels respectively. Only A keeps the circle clearly visible. With 12 rays and ratio exp(π/48), A preserves the rays amongst crowded circles. Checked the illustrative images in both directions. With 12 rays and ratio exp(π/6), the two images matched byte for byte. No contours were highlighted in this comparison.
+
+Question 8/12 — Independent fading
+
+The maintainer chose A. Compute visibility separately for phase and modulus using the local spacing within each family. Apply it to the corresponding lines and shading. Crowded rays should leave clearly separated rings visible, and vice versa. Individually highlighted contours retain the exemption agreed in TASK-006.
+
+Illustration for Question 9/12 — Polar seam
+
+For f(z) = z − 1 at input angle 0°, the output has phase 0° for radius greater than 1 and 180° for radius less than 1. At radius 1 the output is zero. For input angle 180° every radius maps to a negative real value. A raw angular difference across the negative real axis could invent a 0° contour.
+
+With a 360-row pixel-centred view of [0°, 360°], the top and bottom centres are 359.5° and 0.5°. Checked these points through the existing Typst eval_points export. At radius 0.5 their principal output angles were approximately −179.50° and 179.50°. At radius 1.5 they were −1.50° and 1.50°. Only the second pair straddles the positive real ray.
+
+The illustration uses the known geometry with radius from 0 to 2. Shifting the [−180°, 180°] portrait by half its height gives the [0°, 360°] view. The illustrative eight-row stroke at 0° splits into four rows at each edge. Checked both phase levels and the shifted image bytes. This is an example for review, not a test of an enhanced plugin.
 <!-- SECTION:NOTES:END -->
