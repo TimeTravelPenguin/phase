@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:24Z'
-updated_date: '2026-12-13T08:50:54Z'
+updated_date: '2026-12-13T09:04:47Z'
 labels:
   - discussion
   - rendering
@@ -80,4 +80,14 @@ The maintainer prefers the domain bounds to be the outer edges of the raster for
 Example for Question 2/12 — A crossing and a jump
 
 Checked the existing Typst plugin with eval_points on the real axis at 0, 0.25, 0.5, 0.75 and 1. The expression z + 1/2 returned 0.5, 0.75, 1, 1.25, 1.5. The conditional if(z, 3/2, 1/2) returned 0.5, 1.5, 1.5, 1.5, 1.5. With adjacent centres at 0 and 1, the samples agree at both centres. Only the first expression attains modulus 1. A midpoint sample distinguishes these cases. A finite sample set cannot rule out every possible jump or missed crossing.
+
+Question 2/12 — Adaptive sampling
+
+The maintainer favours selective extra evaluations with a bounded refinement depth. Investigate discontinuity detection separately. The depth, refinement criteria and any uniform base sampling remain open.
+
+The discussion compared f(z) = z + 1/2 and g(z) = if(z, 3/2, 1/2). Start with 25 centres at the integer coordinates from −2 through 2 on both axes. Halve the grid spacing twice, either everywhere or only in cells whose corner moduli span 1, including equality. Reuse coincident samples. Uniform refinement used 289 distinct points per function. Adaptive refinement used 110 for f and 57 for g. Both refinements produced the same interpolated contours in these examples. The estimate approached the true circle for f. For g the false diamond shrank but persisted, with its positive real intercept moving from 0.5 to 0.125. These are illustrative sample counts, not timing results or proposed defaults. A contour wholly inside a cell could evade this refinement rule.
+
+Example for Question 3/12 — Unresolved crossings
+
+Using the existing WASM eval_points in Typst, h(z) = 3/2 − exp(−256z) and g both returned 0.5, 1.5, 1.5, 1.5, 1.5 at real inputs 0, 0.25, 0.5, 0.75 and 1 after rounding. At ln(2)/256 ≈ 0.0027076061740622863 the plugin returned 1 for h and 1.5 for g. Along this segment h genuinely crosses modulus 1 while g skips it. A policy for ambiguous crossings at the refinement limit remains open.
 <!-- SECTION:NOTES:END -->
