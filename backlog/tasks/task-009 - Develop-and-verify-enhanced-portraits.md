@@ -1,10 +1,11 @@
 ---
 id: TASK-009
 title: Develop and verify enhanced portraits
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-12T11:25:18Z'
+updated_date: '2026-12-13T10:15:24Z'
 labels:
   - rendering
   - level-sets
@@ -50,3 +51,9 @@ This is a place to track future delivery once the mathematical examples, public 
 - [ ] #8 A final summary records the outcome, significant decisions and verification results.
 - [ ] #9 All new or modified code matches style requirements and is appropriately documented.
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Prepare an OpenSpec proposal, design, contract changes and a staged verification checklist for maintainer review. Reconcile TASK-006 through TASK-008 with current callers and TASK-010. Stop before implementation or archive and await explicit approval.
+<!-- SECTION:PLAN:END -->
