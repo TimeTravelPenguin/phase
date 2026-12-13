@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-13T10:15:24Z'
+updated_date: '2026-12-13T10:32:25Z'
 labels:
   - rendering
   - level-sets
@@ -20,6 +20,7 @@ references:
   - crates/core/tests/regions.rs
   - crates/wasm/src/tests.rs
   - crates/cli/tests/render.rs
+  - openspec/changes/add-enhanced-portraits/proposal.md
 documentation:
   - backlog/docs/doc-002 - Enhanced-portraits-and-level-sets.md
 type: feature
@@ -55,5 +56,11 @@ This is a place to track future delivery once the mathematical examples, public 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-Prepare an OpenSpec proposal, design, contract changes and a staged verification checklist for maintainer review. Reconcile TASK-006 through TASK-008 with current callers and TASK-010. Stop before implementation or archive and await explicit approval.
+Review the proposed contracts and obtain explicit implementation and dependency approval. Then capture baselines, migrate ordinary pixels, add shared selections and bounded contour rendering, integrate native and Typst callers, and verify examples, performance and memory. See [design](../../openspec/changes/add-enhanced-portraits/design.md) and [checklist](../../openspec/changes/add-enhanced-portraits/tasks.md) for stages and evidence.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Prepared add-enhanced-portraits for review against TASK-006 through TASK-008 and the TASK-010 boundary. The proposal flags the ordinary coordinate and exceptional-colour changes, interface additions, CLI dependency requests and provisional rendering defaults. Strict change and workspace validation passed. No implementation, dependency change or archive has been approved. Review is pending.
+<!-- SECTION:NOTES:END -->
