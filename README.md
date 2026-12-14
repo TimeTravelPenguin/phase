@@ -133,26 +133,27 @@ another source.
 
 ## Acknowledgement of AI Usage
 
-This project has employed the aid of AI for several parts of development. Primarily,
-project specifications and task tracking via the tools [OpenSpec] and [Backlog]. Given the
-complexity and scope, AI made this a significantly more manageable task. A project such as
-this one requires a lot of consideration and careful planning, and this is a task that is
-especially well-suited for AI.
+I used AI throughout the development of Phase, primarily to help write project
+specifications and manage tasks using [OpenSpec] and [Backlog]. Given the scope of the
+project and the number of decisions involved, having some help organising my thoughts and
+keeping track of those decisions made development considerably more manageable.
 
-AI was used to assist in writing code. After completing a full specification, a
-step-by-step approach was used where AI would give a full theoretical breakdown alongside
-all proposed implementations. This allowed me to ensure that I understood 100% of the
-codebase as well as providing me with the opportunity to propose alternatives or better
-Rust design choices. This was a surprisingly nice experience, as there were many things I
-was unfamiliar with or incorrect about. Also, when I proposed better Rust patterns, it was
-able to identify new ideas and invariants that made code significantly easier to reason
-about and follow.
+I also used AI to assist with writing code. Once a specification was complete, I worked
+through the implementation one step at a time, asking for an explanation of the underlying
+theory and the reasoning behind each proposed implementation. My goal was to understand
+every part of the codebase well enough to explain, challenge and improve upon it myself.
 
-I am not a fan of vibe coding. So this approach gave me complete authority at every step,
-at the expense of a much slower (but correct) development.
+What surprised me most was how much I learnt from the back-and-forth. Sometimes it exposed
+gaps in my own understanding. Other times, suggesting a more idiomatic way of expressing
+something in Rust led to discussions that uncovered useful invariants and ultimately made
+the code easier to reason about.
 
-If you have any questions or concerns, please do not hesitate to reach out or open a
-discussion!
+I'm not particularly fond of _vibe coding_. This was a deliberately slower approach to
+AI-assisted development, and one that allowed me to retain control over the design and
+implementation of Phase at every step.
+
+If you have any questions or concerns about how I've used AI in this project, feel free to
+reach out or open a discussion!
 
 [OpenSpec]: https://github.com/Fission-AI/OpenSpec
 [Backlog]: https://github.com/MrLesk/Backlog.md
