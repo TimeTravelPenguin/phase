@@ -139,12 +139,17 @@ complexity and scope, AI made this a significantly more manageable task. A proje
 this one requires a lot of consideration and careful planning, and this is a task that is
 especially well-suited for AI.
 
-AI was used to assist in writing code, but primarily as a refactoring or optimisation
-tool. For the most part, parts of the project were either already written or planned. AI
-was then used to either reorganise code, solve errors, and to optimise and benchmark.
-Code generation without preexisting code only occurred after project specifications were
-completed and a complete implementation plan was made. This is a collaborative effort
-between maintainer and AI to iteratively plan the upcoming implementation.
+AI was used to assist in writing code. After completing a full specification, a
+step-by-step approach was used where AI would give a full theoretical breakdown alongside
+all proposed implementations. This allowed me to ensure that I understood 100% of the
+codebase as well as providing me with the opportunity to propose alternatives or better
+Rust design choices. This was a surprisingly nice experience, as there were many things I
+was unfamiliar with or incorrect about. Also, when I proposed better Rust patterns, it was
+able to identify new ideas and invariants that made code significantly easier to reason
+about and follow.
+
+I am not a fan of vibe coding. So this approach gave me complete authority at every step,
+at the expense of a much slower (but correct) development.
 
 If you have any questions or concerns, please do not hesitate to reach out or open a
 discussion!
