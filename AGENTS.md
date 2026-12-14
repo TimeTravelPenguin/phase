@@ -40,6 +40,54 @@ start and revise it as the discussion develops. Keep the same number for
 clarifications and illustrations. When resuming a discussion in another
 chat, continue from the last recorded question.
 
+## Pairing on code
+
+Use this process for **every coding task in Phase**, including tests, fixes
+and refactors. The maintainer wants to be able to explain, challenge and
+improve each change. A plan or an earlier approval of the overall direction
+does not give permission to work through the remaining steps unattended.
+
+1. Start from the current code, tests, relevant records and
+   [Inside Phase](docs/src/inside-phase/index.md). Identify the last reviewed
+   step and any pending decision. Preserve the maintainer's work.
+2. **Before writing code**, propose one small, independently reviewable
+   change. Explain the problem, the existing behaviour, what would change
+   and why. Trace a concrete example. Derive the maths where relevant and
+   explain the types, ownership, invariants, edge cases and costs that matter.
+3. Raise new design choices before implementing them. Compare the trade-offs,
+   recommend an option and invite feedback. Look for ways to prevent invalid
+   states or accidental misuse through types and module boundaries. Follow
+   the guided discussion format above. Wait for agreement on this step.
+4. Implement only the agreed step. Prefer an independent test or worked
+   expectation first. Add Rustdoc to public and private code, including tests,
+   unless the purpose is obvious. Explain what each test protects and why.
+   Run the relevant checks and update the book in the same step.
+5. Walk through the actual diff and book changes with file links. Explain how
+   the code works, the observed results, remaining failures and what is still
+   disconnected. Check understanding and **pause for review**. Answer questions,
+   revise and recheck as needed. Wait for the maintainer to continue before
+   starting the next step. A clarification is not approval for further edits.
+
+## Maintain the Inside Phase walkthrough
+
+Treat [Inside Phase](docs/src/inside-phase/index.md) in the mdBook as part of
+every coding task. Carry each substantive explanation, decision and correction
+into the relevant chapter as the work progresses, including insights from
+design discussions and review. Revisit earlier pages when the design changes.
+Do this even when a discussion changes the explanation without changing code.
+
+- Write for someone who has never seen the conversation. Teach the reasoning
+  through examples, diagrams, code and tests. Incorporate feedback into a
+  coherent account. Omit chat transcripts, speaker attribution, private details
+  and the chronology of the discussion.
+- Distinguish current behaviour, implemented but unconnected code and proposed
+  designs. Remove outdated qualifications when integration is complete.
+- Follow [the book maintenance guide](docs/README.md). Register new chapters
+  in `docs/src/SUMMARY.md`, run `just build-docs` and check the rendered pages,
+  examples, diagrams and links. Include the pages and checks in the review.
+- Keep planning and progress in the existing Backlog task and contracts in
+  OpenSpec. Include the walkthrough in the task's plan and verification.
+
 ## Choosing where to record work
 
 - OpenSpec describes observable behaviour. `openspec/specs/` holds current contracts.
