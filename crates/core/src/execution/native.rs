@@ -40,7 +40,16 @@ pub fn stream_phase_rgb(
     let strips = Strips::new(grid)?;
     let available = thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
     let requested = threads.unwrap_or(available).min(available).get();
-    let workers = LicenseManager::max_threads(requested.min(strips.count()));
+    let strip_count = strips.count();
+    let workers = LicenseManager::max_threads(requested.min(strip_count));
+
+    tracing::debug!(
+        requested_threads = %threads.map_or_else(|| "auto".to_owned(), |limit| limit.to_string()),
+        available_threads = available.get(),
+        strips = strip_count,
+        workers,
+        "selected rendering workers"
+    );
 
     if workers == 1 {
         // Parsing can already hold the restricted thread permit on this thread.
@@ -56,6 +65,7 @@ pub fn stream_phase_rgb(
             move |rows, bytes| render_phase_region(&mut local, grid, rows, bytes)
         })?;
     }
+
     Ok(workers)
 }
 
