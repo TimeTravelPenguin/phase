@@ -79,6 +79,11 @@ pub fn render_phase_region(
     })
 }
 
+/// Evaluate the requested image rows and pass each batch to `visit` before colouring.
+///
+/// Image rows run down from the top, while numerical grid rows increase in
+/// imaginary coordinate or polar angle. Reversing the row index against the
+/// full grid height keeps a strip aligned with the same rows in a full image.
 fn visit_image_rows(
     evaluator: &mut Evaluator,
     grid: &Grid,
@@ -94,32 +99,120 @@ fn visit_image_rows(
 
 #[cfg(test)]
 mod tests {
+    //! Check portrait sampling against coordinates worked out by hand.
+    //! Using the numerical grid as the reference would repeat its endpoint
+    //! sampling rule, while image bounds describe the outer edges of pixels.
+
     use super::*;
     use crate::{evaluation::build_evaluator, sampling::Domain};
     use symbolica::parse;
 
+    /// Collect the renderer's `(real, imaginary)` sample coordinates in image order.
+    ///
+    /// The identity function `f(z) = z` returns each sample unchanged. Reading
+    /// its values before colouring exposes errors that a phase portrait can hide.
+    /// For example, `1 + i` and `2 + 2i` have the same hue at different radii.
+    fn image_coordinates(grid: &Grid, rows: Range<usize>) -> Vec<(f64, f64)> {
+        let mut identity = build_evaluator(parse!("z"), &[parse!("z")], &[], &[]).unwrap();
+        let mut samples = Vec::new();
+        visit_image_rows(&mut identity, grid, rows, |batch| {
+            samples.extend(batch.iter().map(|sample| (sample.re, sample.im)));
+        })
+        .unwrap();
+
+        samples
+    }
+
+    /// Five columns across `[-2, 2]` have width 0.8, so the outer centres
+    /// sit 0.4 inside each bound. The single row spans the whole interval
+    /// `[2, 4]` and must sample its midpoint, 3. This catches endpoint sampling
+    /// on both a multi-pixel axis and a one-pixel axis.
     #[test]
     fn five_pixels_sample_the_centres_of_their_cells() {
         let domain = Domain::new((-2.0, 2.0), (2.0, 4.0)).unwrap();
         let grid = Grid::new(domain, (5, 1)).unwrap();
-
-        // The identity function returns each sampled coordinate unchanged.
-        let mut identity = build_evaluator(parse!("z"), &[parse!("z")], &[], &[]).unwrap();
-        let mut samples = Vec::new();
-        visit_image_rows(&mut identity, &grid, 0..1, |batch| {
-            samples.extend_from_slice(batch);
-        })
-        .unwrap();
+        let samples = image_coordinates(&grid, 0..1);
 
         let expected_real = [-1.6, -0.8, 0.0, 0.8, 1.6];
         assert_eq!(samples.len(), expected_real.len());
 
-        for (sample, real) in samples.iter().zip(expected_real) {
+        for (&(real, imag), expected) in samples.iter().zip(expected_real) {
+            // The horizontal spacing of 0.8 has no exact binary representation.
             assert!(
-                (sample.re - real).abs() <= f64::EPSILON,
-                "expected real coordinate {real}, got {sample:?} in {samples:?}"
+                (real - expected).abs() <= f64::EPSILON,
+                "expected real coordinate {expected}, got ({real}, {imag}) in {samples:?}"
             );
-            assert_eq!(sample.im, 3.0);
+            assert_eq!(imag, 3.0);
         }
+    }
+
+    /// A symmetric 3 × 3 image samples the origin at its middle pixel.
+    /// Checking all nine positions also catches a horizontal or vertical flip,
+    /// either of which would leave that middle sample unchanged.
+    #[test]
+    fn cartesian_pixel_centres_run_left_to_right_and_top_to_bottom() {
+        let domain = Domain::new((-1.5, 1.5), (-1.5, 1.5)).unwrap();
+        let grid = Grid::new(domain, (3, 3)).unwrap();
+        let samples = image_coordinates(&grid, 0..3);
+
+        let expected = [
+            [(-1.0, 1.0), (0.0, 1.0), (1.0, 1.0)],
+            [(-1.0, 0.0), (0.0, 0.0), (1.0, 0.0)],
+            [(-1.0, -1.0), (0.0, -1.0), (1.0, -1.0)],
+        ];
+
+        assert_eq!(samples, expected.as_flattened());
+    }
+
+    /// In this symmetric 4 × 4 image the origin is a shared corner of four
+    /// pixels. Their centres lie half a unit from each axis. Endpoint sampling
+    /// also skips the origin but places those samples two thirds of a unit away.
+    /// Checking the distances matters because a small circle around the origin
+    /// can pass through all four pixels while enclosing none of their centres.
+    #[test]
+    fn origin_lies_between_four_pixel_centres_on_a_symmetric_even_grid() {
+        let domain = Domain::new((-2.0, 2.0), (-2.0, 2.0)).unwrap();
+        let grid = Grid::new(domain, (4, 4)).unwrap();
+        let samples = image_coordinates(&grid, 0..4);
+
+        let expected = [
+            [(-1.5, 1.5), (-0.5, 1.5), (0.5, 1.5), (1.5, 1.5)],
+            [(-1.5, 0.5), (-0.5, 0.5), (0.5, 0.5), (1.5, 0.5)],
+            [(-1.5, -0.5), (-0.5, -0.5), (0.5, -0.5), (1.5, -0.5)],
+            [(-1.5, -1.5), (-0.5, -1.5), (0.5, -1.5), (1.5, -1.5)],
+        ];
+
+        assert_eq!(samples, expected.as_flattened());
+    }
+
+    /// Four columns span eight units and three rows span three units. The
+    /// resulting 2 × 1 cells catch swapped dimensions or a shared step size.
+    /// With these shifted bounds, `x = 0` runs through the second column's
+    /// centre and `y = 0` falls between the first two rows.
+    #[test]
+    fn rectangular_image_uses_independent_horizontal_and_vertical_spacing() {
+        let domain = Domain::new((-3.0, 5.0), (-2.0, 1.0)).unwrap();
+        let grid = Grid::new(domain, (4, 3)).unwrap();
+        let samples = image_coordinates(&grid, 0..3);
+
+        let expected = [
+            [(-2.0, 0.5), (0.0, 0.5), (2.0, 0.5), (4.0, 0.5)],
+            [(-2.0, -0.5), (0.0, -0.5), (2.0, -0.5), (4.0, -0.5)],
+            [(-2.0, -1.5), (0.0, -1.5), (2.0, -1.5), (4.0, -1.5)],
+        ];
+
+        assert_eq!(samples, expected.as_flattened());
+    }
+
+    /// A single pixel covers the entire domain, so its sample lies halfway
+    /// along both axes. These bounds give a centre of `4 - 3i`, distinct from
+    /// both the origin and the numerical grid's lower bounds at `2 - 4i`.
+    #[test]
+    fn single_pixel_samples_the_centre_of_the_domain() {
+        let domain = Domain::new((2.0, 6.0), (-4.0, -2.0)).unwrap();
+        let grid = Grid::new(domain, (1, 1)).unwrap();
+        let samples = image_coordinates(&grid, 0..1);
+
+        assert_eq!(samples, [(4.0, -3.0)]);
     }
 }
