@@ -1,5 +1,8 @@
 set unstable
 
+_default:
+  just --list
+
 backlog:
   backlog browser
 
@@ -18,6 +21,19 @@ build-docs: _prepare-docs
 
 serve-docs: _prepare-docs
   mdbook serve docs --open
+
+[script]
+build-doc-figures:
+  set -eu
+  output=docs/src/inside-phase/figures
+  mkdir -p "$output"
+  for source in docs/figures/inside-phase/*.typ; do
+    name=$(basename "$source" .typ)
+    for theme in light dark; do
+      typst compile --root . --ignore-system-fonts --input "theme=$theme" \
+        "$source" "$output/$name-$theme.svg"
+    done
+  done
 
 [script]
 [cache(inputs = "assets/logo.svg", outputs = "docs/theme/favicon.svg")]

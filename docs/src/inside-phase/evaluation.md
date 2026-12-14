@@ -1,0 +1,102 @@
+# From a row to RGB
+
+A row in Phase starts as a function. Give it a column number and it
+returns an **input** point. The evaluator calls that function, evaluates
+the expression and hands the **output** values to a second function.
+Keeping those two roles straight makes the Rust closures easier to read.
+
+## Find the entry point
+
+| Caller | Path through the core | Destination |
+| --- | --- | --- |
+| Typst `eval` | `evaluate_rows` → `Grid::row` | Nested CBOR rows |
+| Typst `eval_points` | `evaluate_coordinates` on supplied points | CBOR in input order |
+| Typst `phase_rgb` | `render_phase_rgb` → `visit_image_rows` | One packed RGB8 image |
+| CLI `render` | `stream_phase_rgb` → `render_phase_region` → `visit_image_rows` | Strips written to a PNG |
+
+The [Typst exports](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/lib.rs)
+decode their arguments before calling the core. CBOR is a binary format
+for structured values. A numerical result preserves each point's real
+and imaginary components. An image returns three colour bytes per pixel
+that Typst can read directly. The
+[native stream](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/execution/native.rs)
+uses the regional renderer even when it runs on a single thread.
+
+Both rendering routes currently reach
+[`visit_image_rows`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/portrait.rs).
+It reverses each image index and passes it to
+[`visit_row`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/execution/mod.rs),
+which requests a numerical row. This is the point where the
+[pixel view](grid-views.md) will eventually enter the rendering path.
+
+## Work through five samples
+
+Return to `f(z) = z` on [−2, 2] × [2, 4] at 5 × 1. Here are the
+points a row closure gives the evaluator under each convention.
+
+```text
+column             0         1      2        3         4
+numerical      −2+2i     −1+2i     2i     1+2i      2+2i
+pixel view   −1.6+3i   −0.8+3i     3i   0.8+3i    1.6+3i
+```
+
+The [compiler](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/evaluation/compiler.rs)
+builds an evaluator from the expression, its parameters, substitutions
+and supplied functions. For `z` the input parameter is `z` itself. The
+compiled evaluator has a reusable workspace, which is why the visitor
+takes a mutable reference to it.
+
+Phase can evaluate eight independent points together.
+[`ComplexBatch`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/evaluation/batch.rs)
+stores eight real components and eight imaginary components in separate
+arrays. A batch describes a group of values within one evaluator call.
+Worker threads divide the image into strips at a different level.
+
+Five columns leave three spare entries in the final batch.
+[`visit_samples`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/evaluation/mod.rs)
+repeats the last valid point to fill those entries.
+
+```text
+input column       0  1  2  3  4  4  4  4
+output delivered   ✓  ✓  ✓  ✓  ✓  ·  ·  ·
+```
+
+Only the first five results reach the callback. This lets the evaluator
+use its usual batch width without generating three extra pixels or
+asking the grid for out-of-range columns.
+
+### Why an expression can change the execution path
+
+Consider `if(z, z^2, -1)` on a row containing both zero and nonzero
+values. Each sample must be free to select its own branch. Symbolica
+chooses a branch per call, so the compiler uses scalar evaluation when
+it finds an `if` in the substituted expression or in any supplied
+function. The same visitor then receives one result at a time.
+
+## What survives colouring?
+
+For an ordinary finite nonzero output `w`,
+[`phase_color`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/colour.rs)
+gets the angle from `w.im.atan2(w.re)`, converts to degrees and uses
+full HSV saturation and value. It rounds the resulting channels to
+eight bits. The packed output has three bytes per pixel in RGB order.
+
+For 2i and 3i the angle is 90°. This is halfway from yellow at 60° to
+green at 120°. Green stays at 255 and blue stays at zero. Red falls
+halfway from 255 to zero, giving 127.5, which rounds to 128. Both
+inputs therefore produce `[128, 255, 0]`.
+
+On the symmetric 3 × 3 example the numerical points in image order
+are exactly 1.5 times the pixel centres. Every nonzero point retains
+its argument after that scaling. A comparison of those images can
+therefore miss a systematic sampling error.
+
+<details>
+<summary>What happens to the same middle samples if the expression is z² + 1?</summary>
+
+The evaluator now hands the callback −3 and −8. They differ in magnitude
+and share an argument of 180°. Capturing the output is useful for checking
+the function. To recover input coordinates directly, choose the identity
+function, as the [sampling tests](testing.md) do.
+
+</details>

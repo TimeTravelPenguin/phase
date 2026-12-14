@@ -1,0 +1,35 @@
+/* Print uses the light artwork regardless of the selected reading theme. */
+.phase-diagram {
+  max-width: 68rem;
+  margin: 1.5em auto;
+  break-inside: avoid;
+}
+
+.phase-diagram img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.4rem;
+}
+
+.phase-diagram .phase-light {
+  display: var(--phase-light, block);
+}
+
+.phase-diagram .phase-dark {
+  display: var(--phase-dark, none);
+}
+
+@media screen {
+  html:is(.coal, .navy, .ayu) {
+    --phase-light: none;
+    --phase-dark: block;
+  }
+}
+
+/* Match mdBook's system preference fallback when JavaScript is disabled. */
+@media screen and (prefers-color-scheme: dark) {
+  html:not(.js) {
+    --phase-light: none;
+    --phase-dark: block;
+  }
+}

@@ -11,7 +11,7 @@ build-dir = "book"
 site-url = "/phase/"
 git-repository-url = "https://github.com/TimeTravelPenguin/phase"
 edit-url-template = "https://github.com/TimeTravelPenguin/phase/edit/main/docs/{path}"
-additional-css = ["css/typst.css"]
+additional-css = ["css/typst.css", "css/inside-phase.css"]
 
 [preprocessor.typst-math]
 html_math = true
