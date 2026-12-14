@@ -11,6 +11,7 @@ build-wasm = [
 # Symbolica's restricted runtime shares one thread permit across native tests.
 # This setting covers libtest. Nextest's process limit lives in .config/nextest.toml.
 RUST_TEST_THREADS = "1"
+SYMBOLICA_HIDE_BANNER = "1"
 
 [target.wasm32-unknown-unknown]
 # Typst plugins use the deterministic getrandom backend in crates/wasm/src/random.rs.
