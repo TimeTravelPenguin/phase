@@ -4,6 +4,7 @@ title: Review where Rust crates could improve Phase
 status: To Do
 assignee: []
 created_date: '2026-12-13T03:39:22Z'
+updated_date: '2026-12-14T03:49:45Z'
 labels:
   - dependencies
   - quality
@@ -45,3 +46,9 @@ Phase may be maintaining numerical code that a crate handles more accurately or 
 - [ ] #9 All new or modified code matches style requirements and is appropriately documented.
 - [ ] #10 For non-trivial code changes, the task or linked design explains the choice between local code, existing dependencies and suitable new crates.
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Numerical finding from the dependency review. With numerator (0, 1e-180) and denominator (1e-150, 0), the imaginary numerator product underflows but the squared norm 1e-300 is normal. ComplexBatch returns zero (red) while Symbolica scalar division gives 1e-30 i (RGB 128, 255, 0). The existing 1e-12 absolute floor accepts the difference. An isolated native probe confirmed both paths agree when the two inputs are scaled to (0, 1e-30) and (1, 0). Investigate the existing scalar fallback and add a scale-sensitive regression separately. A second complex type would still require integration with Symbolica. No arithmetic changed.
+<!-- SECTION:NOTES:END -->

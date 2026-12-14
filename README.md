@@ -92,6 +92,20 @@ reports the number of rendering threads used. It respects the available CPUs,
 the number of strips and Symbolica's thread limit. Use `--threads 4` to request
 at most four workers or `--threads 1` to render on the calling thread.
 
+To see why a render used fewer threads than requested, pass `-v` or
+`--verbose` before or after `render`. Phase writes the image dimensions,
+evaluation mode, requested and available threads, strip count and selected
+workers to stderr. Use `-vv` to also see whether the final PNG write allows
+replacement.
+
+```sh
+target/release/phase-cli -v render 'z' --width 257 --height 347 --threads 4 -o debug.png
+```
+
+Setting `PHASE_LOG=debug` has the same effect as `-v` when no verbosity flags
+are present. Use `-q` or `--quiet` to suppress diagnostics for one command.
+The success summary and errors remain visible.
+
 ### Symbolica license for the CLI
 
 The CLI looks for a [personal Symbolica key](https://symbolica.io/docs/installation/)
