@@ -35,16 +35,15 @@ point through three decisions.
 6. [What contours reveal](contours.md) explores why a circle can cross four
    pixels and escape detection at every centre.
 
-## Which path runs today?
+## Which path does a call take?
 
-The examples use two views of the same validated domain. Numerical evaluation
-uses `Grid` and includes the endpoints of each multi-sample axis. The
-**current renderer** also uses this grid and reverses its rows for display.
+Numerical grid evaluation uses `Grid` and includes the endpoints of each
+multi-sample axis. The CLI and Typst renderers use `PixelGrid` to sample
+cell centres in image order. On the five-column strip in the next chapter,
+Typst's `eval` samples 2i in the middle and `phase_rgb` samples 3i.
+Both use the same bounds and resolution.
 
-The **pixel view** (`PixelGrid`) is implemented and tested in `phase-core`.
-It samples cell centres in image order. The renderer has yet to switch to
-it. The distinction matters when reproducing the examples with the CLI
-or Typst. The contour chapter discusses the mathematics of a proposed
-extension.
+The contour chapter explores a proposed extension to these ordinary
+portraits.
 
 [Start with a five-pixel row →](sampling.md)

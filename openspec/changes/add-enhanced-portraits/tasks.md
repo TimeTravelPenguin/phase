@@ -11,8 +11,8 @@
 
 ## 2. TASK-009 · Migrate ordinary pixels and preserve numerical evaluation
 
-- [ ] 2.1 Add independent expected coordinates for Cartesian and polar images, odd, even, rectangular, singleton and very tall regions. Demonstrate the expected difference from the current endpoint renderer while retaining numerical endpoint tests.
-- [ ] 2.2 Add the raster transform in `sampling` and route ordinary full and regional renders through centre coordinates. Verify asymmetric bounds, exact odd-axis zero, orientation, extreme finite spans and the five-centre example.
+- [x] 2.1 Add independent expected coordinates for Cartesian and polar images, odd, even, rectangular, singleton and very tall regions. Demonstrate the expected difference from the current endpoint renderer while retaining numerical endpoint tests.
+- [x] 2.2 Add the raster transform in `sampling` and route ordinary full and regional renders through centre coordinates. Verify asymmetric bounds, exact odd-axis zero, orientation, extreme finite spans and the five-centre example.
 - [ ] 2.3 Separate floating colour from RGB8 rounding and implement exceptional precedence. Test all signs of zero, NaN, infinity, mixed pairs, very small finite values and existing hue-rounding boundaries.
 - [ ] 2.4 Migrate the region oracle, CLI polar tests and WASM pixel fixtures together using the design's independent expectations. Verify out-of-order strips, empty and invalid buffers, huge single-row reads and the restricted 257 × 347 case.
 - [ ] 2.5 Add a Typst migration fixture comparing baseline numerical bytes and independently expected centre RGB. Run it against both plugins. Retain `benchmarks/compare.typ` for like-for-like builds and save a new ordinary RGB reference.

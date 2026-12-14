@@ -4,14 +4,15 @@ use symbolica::prelude::Complex;
 
 use super::phase_color;
 use crate::{
-    evaluation::{EvaluationError, Evaluator, validate_single_parameter},
-    execution::visit_row,
-    sampling::{Grid, GridDomain},
+    evaluation::{EvaluationError, Evaluator, validate_single_parameter, visit_samples},
+    sampling::{Grid, GridDomain, PixelGrid},
 };
 
 /// Render a full-saturation, full-value HSV phase portrait as packed RGB8.
-/// Pixels run left to right, starting at the largest imaginary coordinate
-/// (or largest angle on a polar grid), as expected by Typst's raw image format.
+///
+/// The domain bounds describe the outer edges of the image. Sample each pixel
+/// at its centre, left to right and from the highest imaginary coordinate or
+/// polar angle downwards. Polar centres are midpoints in radius and angle.
 pub fn render_phase_rgb(
     evaluator: &mut Evaluator,
     domain: impl Into<GridDomain>,
@@ -31,7 +32,7 @@ pub fn render_phase_rgb(
         .map_err(|_| EvaluationError::ImageTooLarge)?;
 
     // Extend the allocation directly so the plugin never clears a full image first.
-    visit_image_rows(evaluator, &grid, 0..grid.height(), |batch| {
+    visit_image_rows(evaluator, grid.pixels(), 0..grid.height(), |batch| {
         pixels.extend(batch.iter().copied().map(phase_color));
     })?;
 
@@ -40,8 +41,8 @@ pub fn render_phase_rgb(
 
 /// Render full-width image rows into a reusable RGB8 buffer.
 ///
-/// Row zero is the top of the image. All coordinates use the full grid, so
-/// adjacent regions join exactly, even when rendered in a different order.
+/// Row zero is the top of the image. Pixel centres use the full grid's bounds
+/// and dimensions, so regions join exactly even when rendered out of order.
 /// The output must contain exactly `grid.width() * rows.len() * 3` bytes.
 pub fn render_phase_region(
     evaluator: &mut Evaluator,
@@ -72,7 +73,7 @@ pub fn render_phase_region(
     }
 
     let mut pixels = output.as_chunks_mut::<3>().0.iter_mut();
-    visit_image_rows(evaluator, grid, rows, |batch| {
+    visit_image_rows(evaluator, grid.pixels(), rows, |batch| {
         for (&value, pixel) in batch.iter().zip(&mut pixels) {
             *pixel = phase_color(value);
         }
@@ -81,17 +82,17 @@ pub fn render_phase_region(
 
 /// Evaluate the requested image rows and pass each batch to `visit` before colouring.
 ///
-/// Image rows run down from the top, while numerical grid rows increase in
-/// imaginary coordinate or polar angle. Reversing the row index against the
-/// full grid height keeps a strip aligned with the same rows in a full image.
+/// Pass global image indices through unchanged. [`PixelGrid::row`] handles
+/// both the top-down orientation and the position within each cell.
 fn visit_image_rows(
     evaluator: &mut Evaluator,
-    grid: &Grid,
+    pixel_grid: PixelGrid<'_>,
     rows: Range<usize>,
     mut visit: impl FnMut(&[Complex<f64>]),
 ) -> Result<(), EvaluationError> {
     for row in rows {
-        visit_row(evaluator, grid, grid.height() - 1 - row, &mut visit)?;
+        let point_at = pixel_grid.row(row);
+        visit_samples(evaluator, pixel_grid.width(), point_at, &mut visit)?;
     }
 
     Ok(())
@@ -115,7 +116,7 @@ mod tests {
     fn image_coordinates(grid: &Grid, rows: Range<usize>) -> Vec<(f64, f64)> {
         let mut identity = build_evaluator(parse!("z"), &[parse!("z")], &[], &[]).unwrap();
         let mut samples = Vec::new();
-        visit_image_rows(&mut identity, grid, rows, |batch| {
+        visit_image_rows(&mut identity, grid.pixels(), rows, |batch| {
             samples.extend(batch.iter().map(|sample| (sample.re, sample.im)));
         })
         .unwrap();

@@ -124,6 +124,7 @@ would change the radius while preserving the angle. That is why a
 phase-colour check alone cannot confirm the radius for the identity
 function.
 
-The [renderer](evaluation.md) still reverses numerical rows itself.
-When it starts accepting the pixel view, it must pass image row indices
-through unchanged. Keeping the old reversal would flip the image twice.
+The [renderer](evaluation.md#where-the-pixel-view-fits) passes image
+row indices straight to the pixel view. Reversing them first would
+put B above A. The same rule applies when a worker renders just one
+of the two rows.

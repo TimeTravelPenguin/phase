@@ -22,7 +22,7 @@ imaginary parts of each result.
 let mut identity = build_evaluator(parse!("z"), &[parse!("z")], &[], &[]).unwrap();
 let mut samples = Vec::new();
 
-visit_image_rows(&mut identity, grid, rows, |batch| {
+visit_image_rows(&mut identity, grid.pixels(), rows, |batch| {
     samples.extend(batch.iter().map(|sample| (sample.re, sample.im)));
 })
 .unwrap();
@@ -114,25 +114,46 @@ cargo check --locked -p phase-core --tests --target wasm32-unknown-unknown
 
 The first command checks [the two grid views](grid-views.md) directly.
 The second exercises the active renderer through the identity helper.
-During the transition the grid tests pass and the seven portrait tests
-expose the old endpoint behaviour. For example, the first sample of
-the five-pixel row reaches the visitor as −2 + 2i. It should be
-−1.6 + 3i. Both coordinates match the numerical grid exactly. That is
-a reason to inspect which row function the renderer calls before
-changing the arithmetic in `cell_centre`.
+For the five-pixel row, the first sample must reach the visitor as
+−1.6 + 3i. Getting −2 + 2i instead would match the numerical grid
+exactly. If the grid tests pass, inspect which row function the
+renderer calls before changing the arithmetic in `cell_centre`.
 
 The [region tests](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/tests/regions.rs)
 answer two different questions. Rendering strips in arbitrary partitions
-and reassembling them checks agreement with a full image. A separate
-test currently predicts the image by reversing numerical rows. When
-the renderer changes conventions, that prediction needs independent
-pixel-centre expectations. The numerical endpoint tests remain valid.
+and reassembling them checks agreement with a full image. Checking the
+coordinates themselves requires an independent prediction. Reversing
+numerical rows gives the right orientation with the wrong sample positions.
 
 The last command checks compilation for the WASM target. It does not
 execute a plugin. `approx` is a development dependency on both targets.
 The current `proptest` configuration uses host randomness and the
 partition test saves failing cases locally, so the generated tests run
 natively. The plugin supplies its own randomness function when linked.
+
+## Read a failing image comparison
+
+The seven coordinate tests now pass. Four older image tests still expect
+endpoint samples. Their first differences show how to work backwards from
+a colour to a sampling decision. In each example `f(z) = z`.
+
+| Check | Endpoint prediction | Pixel-centre prediction |
+| --- | --- | --- |
+| Full image in the strip test, 1 × 1 | Lower corner −1 − 2i | Centre 0 |
+| Top row of a very tall image, 1 × `usize::MAX` | Real coordinate 0 | Real coordinate 0.5 |
+| [CLI polar PNG](https://github.com/TimeTravelPenguin/phase/blob/main/crates/cli/tests/render.rs), 3 × 3 | Top angle 90° | Top angle 60° |
+| [Typst RGB binding](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/tests.rs), 3 × 2 | Top left −1 + i | Top left −⅔ + ½i |
+
+Consider the tall image. Its single column covers [0, 1], so every row
+has real coordinate 0.5. Its imaginary bounds are [−1, 1]. At the top,
+the centre lies at `1 − 1/H`, which rounds to 1 at this height. The
+argument of 0.5 + i is about 63.435°, giving `[240, 255, 0]`. Sampling
+the left edge would give 90° and `[128, 255, 0]`.
+
+The test's central question is whether a three-byte buffer suffices for
+one requested row even when the full image cannot fit. A colour check
+also tests where that pixel lands. Keeping those two questions separate
+makes it easier to diagnose a failure.
 
 ## Proving a refactor preserves results
 

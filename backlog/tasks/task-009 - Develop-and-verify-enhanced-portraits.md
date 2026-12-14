@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-14T02:35:31Z'
+updated_date: '2026-12-14T13:48:52Z'
 labels:
   - rendering
   - level-sets
@@ -57,6 +57,8 @@ This is a place to track future delivery once the mathematical examples, public 
 
 <!-- SECTION:PLAN:BEGIN -->
 Implement the reviewed renderer, Rust API, CLI shorthand and Typst support. Preserve numerical sampling. Follow the [design](../../openspec/changes/add-enhanced-portraits/design.md) and [checklist](../../openspec/changes/add-enhanced-portraits/tasks.md), deferring all CLI dependency changes and advanced JSON input. Verify examples, performance and memory before final review.
+
+Review each coding step with the maintainer. Revise Inside Phase and verify its rendered examples alongside each implementation change.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -67,4 +69,6 @@ Prepared add-enhanced-portraits for review against TASK-006 through TASK-008 and
 Maintainer approved implementing the renderer and existing interfaces, deferring CLI dependency changes. Proceed with the reviewed pixel migration, enhanced Rust API, native streaming, CLI shorthand and configurable Typst export. Defer inline JSON, serde_json and Clap wrap_help changes. Keep manifests and lockfile unchanged. No archive approved. Baseline at 83267e8, rustc 1.102.0-nightly, Typst 0.15.1. All 49 pre-change tests passed when rerun with Symbolica thread permit access after a sandbox denial.
 
 The maintainer requested a restart. The implementation has been rolled back to the pre-coding baseline. All 49 original tests pass. Wait for the maintainer to restart. Explain the purpose and algorithm for each proposed change, walk through the code and check understanding before proceeding. Give the maintainer a chance to review and approve each step.
+
+Resumed with a reviewed PixelGrid boundary. Completed sampling steps 2.1 and 2.2. All seven coordinate tests failed on the endpoint renderer at f0d942e and passed after both image entry points switched to PixelGrid. The nine grid checks and the partition, thread and invalid-buffer tests pass. Workspace nextest ran 72 tests with 68 passing. Four endpoint-based expectations remain for separate review in step 2.4, covering the reversed numerical grid, huge single-row region, CLI polar PNG and WASM portrait binding. No expected values were changed. The locked WASM build and wasm32 test check passed. Temporary Typst checks against the saved pre-integration plugin found identical CBOR for seven eval cases and three eval_points cases. Four independent RGB checks passed including the walkthrough bottom row and the two polar examples. Rustfmt, private Rustdoc, the mdBook build and strict change validation passed. Inside Phase now explains the row loop and the failing image comparisons. Awaiting maintainer review before changing fixtures or colour handling.
 <!-- SECTION:NOTES:END -->

@@ -22,30 +22,36 @@ that Typst can read directly. The
 [native stream](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/execution/native.rs)
 uses the regional renderer even when it runs on a single thread.
 
-Both rendering routes currently reach
+Both rendering routes pass `grid.pixels()` to
 [`visit_image_rows`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/portrait.rs).
-It reverses each image index and passes it to
-[`visit_row`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/execution/mod.rs),
-which requests a numerical row. Reversing the index fixes the orientation.
-It leaves the samples on the numerical grid.
+Numerical grid evaluation goes through
+[`visit_row`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/execution/mod.rs).
+Each path chooses its input points before handing them to the same evaluator.
 
 ## Where the pixel view fits
-
-**Proposed integration.** The renderer still uses numerical endpoints.
-The two paths below show where they would diverge once the image visitor
-requires a [pixel view](grid-views.md).
 
 | Path | Who prepares the row? | Who evaluates it? |
 | --- | --- | --- |
 | Numerical grid | `visit_row` asks `Grid::row` for a column function | `visit_samples` |
 | Image or strip | `visit_image_rows` asks `PixelGrid::row` for a column function | `visit_samples` |
 
-Why pass a `PixelGrid` to the image visitor? It could take a `&Grid` and
-call `grid.pixels()` before the loop. That would leave both sampling rules
-available at the exact point where a mix-up matters. The full renderer
-and the regional renderer can each call `grid.pixels()` once
-when handing control to the visitor. Rust then rejects a plain grid at
-that boundary. The public functions keep their existing arguments.
+Why require a [pixel view](grid-views.md) at the image visitor's boundary?
+Accepting a `&Grid` would leave both sampling rules available inside the
+loop. Requiring `pixel_grid: PixelGrid<'_>` lets Rust reject a plain grid
+at the call site. The view borrows the grid for the duration of the call.
+Here is the entire row loop.
+
+```rust,ignore
+for row in rows {
+    let point_at = pixel_grid.row(row);
+    visit_samples(evaluator, pixel_grid.width(), point_at, &mut visit)?;
+}
+```
+
+`point_at` is a function of a column index. Preparing it once per row
+also prepares the shared sine and cosine for a polar row. The evaluator
+uses the full width because a strip spans every column. The `?` returns
+an evaluation error immediately, leaving later rows unvisited.
 
 ### Render the bottom row on its own
 
@@ -58,8 +64,9 @@ global image index, 2. Its output buffer starts at byte zero.
    imaginary coordinate is −3.
 2. The row closure supplies the two real coordinates, −1 and 3. For
    `f(z) = z` the evaluator therefore returns −1 − 3i and 3 − 3i.
-3. The regional callback writes the two colours to bytes 0 through 5.
-   A full render would put the same six bytes at offsets 12 through 17.
+3. The regional callback writes `[49, 0, 255]` and `[255, 0, 191]` to
+   bytes 0 through 5. A full render puts the same six bytes at offsets
+   12 through 17, after two earlier rows of two RGB pixels each.
 
 Reversing the row in the visitor as well would pass index 0 to the
 pixel view. That selects the **top** row, with imaginary coordinate 1.
