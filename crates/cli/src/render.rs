@@ -8,13 +8,16 @@ use std::{
 
 use clap::{ArgAction, Args};
 use phase_core::{
-    evaluation::{EvaluationError, build_evaluator},
+    evaluation::{EvaluationError, Evaluator, build_evaluator},
     execution::stream_phase_rgb,
     expressions::parse,
     sampling::{Domain, Grid, GridDomain, PolarDomain},
 };
 use tempfile::NamedTempFile;
 
+// TODO: Should this be in this module? Clap commands should be in `cli.rs` or
+// in a submodule of `cli.rs`, but the `Render` struct is used in `render.rs` and
+// `cli.rs`.
 #[derive(Args)]
 pub struct Render {
     /// Symbolica expression, for example '(z^3 + 1) / (z^3 - 1)'.
@@ -121,6 +124,13 @@ impl Render {
             &[],
         )?;
 
+        let mode = match &evaluator {
+            Evaluator::Batched(_) => "batched",
+            Evaluator::Scalar(_) => "scalar",
+        };
+
+        tracing::debug!(width = self.width, height, evaluator = %mode, "rendering portrait");
+
         // Keep the temporary file on the destination filesystem for the final rename.
         let directory = self.output.parent().unwrap_or(Path::new("."));
         let mut file = NamedTempFile::new_in(directory)?;
@@ -137,6 +147,7 @@ impl Render {
         stream.finish()?;
         writer.finish()?;
 
+        tracing::trace!(overwrite = self.force, "persisting PNG");
         if self.force {
             file.persist(&self.output)?;
         } else {

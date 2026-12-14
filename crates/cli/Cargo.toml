@@ -4,9 +4,12 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-clap = { version = "4.6.9", features = ["derive"] }
+clap = { version = "4.6.9", features = ["derive", "wrap_help"] }
+clap-verbosity-flag = { version = "3.0.4", default-features = false, features = ["tracing"] }
 dotenvy = "0.15.7"
 phase-core.workspace = true
 png = "0.18.1"
 symbolica.workspace = true
 tempfile = { version = "3.27.0", default-features = false }
+tracing.workspace = true
+tracing-subscriber = "0.3.23"

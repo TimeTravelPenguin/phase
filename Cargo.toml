@@ -11,6 +11,7 @@ phase-core = { path = "crates/core" }
 serde = { version = "1.0.229", features = ["derive"] }
 symbolica = { version = "3.0.2", default-features = false, features = ["serde", "integer-malachite", "float-astro"] }
 thiserror = "2.0.21"
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 
 [profile.release]
 opt-level = 3
