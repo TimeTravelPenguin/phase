@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-13T21:38:17Z'
+updated_date: '2026-12-14T02:21:59Z'
 labels:
   - rendering
   - level-sets
@@ -77,4 +77,8 @@ Keep TASK-009 In Progress for maintainer review of the five-page local compariso
 Visual review, checklist 7.3. The maintainer reported that contours faded too early towards the centre. Fading now defaults to off for both families across Rust, CLI, CBOR and Typst. Enable either family independently with --fade-phase and --fade-modulus, or the corresponding Typst and Rust options. The existing thresholds remain available for opt-in fading. Leave standard quality, isolated forward bands, jump suppression and tolerances unchanged for now. Revisit thresholds with further examples.
 
 Rebuilt the CLI and WASM, regenerated the five-page review and recompiled main.pdf. The 640² identity with both fading switches enabled reproduces the previous image byte for byte. All 104 nextest tests and the rustdoc example passed. The 21 native and Typst comparisons matched across 181,659 channels, including all four fading combinations. Formatting, Clippy, real Typst fixtures, the book and strict OpenSpec validation passed. Full-contrast 600² medians were 133 ms CLI preview, 266 ms CLI standard and 10.77 s full Typst compile. See benchmarks/portraits.md for sampling limits and original measurements. All implementation checklist items have been verified. Archive and task finalisation remain separate.
+
+Checklist 7.6. The maintainer requested removal of the smallest default modulus contour because the centre of the identity plot looked like a dot. The sequence continues towards zero. I used a local size estimate to omit overlapping inner rings and their bands while retaining full contrast. The first separated ring on the 640² identity over [-2, 2]² has a radius of 6.9 px. This interpretation preserves larger rings of z^6 that a fixed minimum modulus would remove. Explicit selections and highlights bypass the check. A rapidly changing function can retain unresolved rings. Keep the local cutoff under review.
+
+Rebuilt the release CLI and WASM and recompiled main.pdf and the six-page visual review in target/task-009/review.pdf. The default identity matched the independently bounded reference PNG. An explicit ratio reproduced the prior identity exactly. The 320² z^6 portrait and ordinary identity were unchanged. All 107 workspace tests and the Rust documentation test passed. CLI and Typst matched byte for byte on 24 fixtures. Formatting, Clippy, Typst migration and gallery examples, documentation and strict OpenSpec validation passed. Historical timing series predate this visibility adjustment.
 <!-- SECTION:NOTES:END -->
