@@ -26,8 +26,56 @@ Both rendering routes currently reach
 [`visit_image_rows`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/portrait.rs).
 It reverses each image index and passes it to
 [`visit_row`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/execution/mod.rs),
-which requests a numerical row. This is the point where the
-[pixel view](grid-views.md) will eventually enter the rendering path.
+which requests a numerical row. Reversing the index fixes the orientation.
+It leaves the samples on the numerical grid.
+
+## Where the pixel view fits
+
+**Proposed integration.** The renderer still uses numerical endpoints.
+The two paths below show where they would diverge once the image visitor
+requires a [pixel view](grid-views.md).
+
+| Path | Who prepares the row? | Who evaluates it? |
+| --- | --- | --- |
+| Numerical grid | `visit_row` asks `Grid::row` for a column function | `visit_samples` |
+| Image or strip | `visit_image_rows` asks `PixelGrid::row` for a column function | `visit_samples` |
+
+Why pass a `PixelGrid` to the image visitor? It could take a `&Grid` and
+call `grid.pixels()` before the loop. That would leave both sampling rules
+available at the exact point where a mix-up matters. The full renderer
+and the regional renderer can each call `grid.pixels()` once
+when handing control to the visitor. Rust then rejects a plain grid at
+that boundary. The public functions keep their existing arguments.
+
+### Render the bottom row on its own
+
+Take the [2 × 3 example](grid-views.md) over [−3, 5] × [−4, 2].
+Suppose a worker renders only `2..3`. The range contains a single
+global image index, 2. Its output buffer starts at byte zero.
+
+1. The visitor gives the index 2 directly to `PixelGrid::row`. The view
+   uses the full height to select ascending cell `3 − 1 − 2 = 0`. Its
+   imaginary coordinate is −3.
+2. The row closure supplies the two real coordinates, −1 and 3. For
+   `f(z) = z` the evaluator therefore returns −1 − 3i and 3 − 3i.
+3. The regional callback writes the two colours to bytes 0 through 5.
+   A full render would put the same six bytes at offsets 12 through 17.
+
+Reversing the row in the visitor as well would pass index 0 to the
+pixel view. That selects the **top** row, with imaginary coordinate 1.
+Renumbering a strip from zero would make the same mistake here.
+
+The shared [sample evaluator](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/evaluation/mod.rs)
+needs the row width, a function that supplies points and a callback
+for the results. Passing `&mut visit` lends it the callback for one
+row. When the call returns, the visitor can lend it again for the
+next row. This keeps the output position across rows without storing
+a matrix of complex points.
+
+Two [checks](testing.md#reproduce-the-checks) protect different properties.
+Hand-calculated coordinates catch the wrong sampling rule even if both
+renderers use it. Assembling strips out of order checks that each strip
+agrees with its location in the full image.
 
 ## Work through five samples
 
