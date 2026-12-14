@@ -130,6 +130,28 @@ fn polar_grid_samples_radii_per_angle() {
     assert_complex_close(single[0][0], Complex::new(0.0, -1.0));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+proptest::proptest! {
+    #[test]
+    fn polar_rotation_preserves_radius_across_scales(
+        exponent in -900i32..=900,
+        angle in -8.0f64..8.0,
+    ) {
+        let radius = 2.0_f64.powi(exponent);
+        let domain = PolarDomain::new((radius, 2.0 * radius), (angle, angle + 1.0)).unwrap();
+        let samples = evaluate_expression(&mut evaluator("z"), domain, (1, 1)).unwrap();
+        let point = samples[0][0];
+
+        // An absolute tolerance could accept a collapsed radius near zero.
+        approx::assert_relative_eq!(
+            point.re.hypot(point.im),
+            radius,
+            epsilon = 0.0,
+            max_relative = 4.0 * f64::EPSILON
+        );
+    }
+}
+
 #[test]
 fn explicit_points_preserve_order_and_repeats_across_batches() {
     let mut evaluator = evaluator("z^2");

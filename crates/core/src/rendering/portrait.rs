@@ -91,3 +91,35 @@ fn visit_image_rows(
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{evaluation::build_evaluator, sampling::Domain};
+    use symbolica::parse;
+
+    #[test]
+    fn five_pixels_sample_the_centres_of_their_cells() {
+        let domain = Domain::new((-2.0, 2.0), (2.0, 4.0)).unwrap();
+        let grid = Grid::new(domain, (5, 1)).unwrap();
+
+        // The identity function returns each sampled coordinate unchanged.
+        let mut identity = build_evaluator(parse!("z"), &[parse!("z")], &[], &[]).unwrap();
+        let mut samples = Vec::new();
+        visit_image_rows(&mut identity, &grid, 0..1, |batch| {
+            samples.extend_from_slice(batch);
+        })
+        .unwrap();
+
+        let expected_real = [-1.6, -0.8, 0.0, 0.8, 1.6];
+        assert_eq!(samples.len(), expected_real.len());
+
+        for (sample, real) in samples.iter().zip(expected_real) {
+            assert!(
+                (sample.re - real).abs() <= f64::EPSILON,
+                "expected real coordinate {real}, got {sample:?} in {samples:?}"
+            );
+            assert_eq!(sample.im, 3.0);
+        }
+    }
+}

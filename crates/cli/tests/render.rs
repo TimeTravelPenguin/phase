@@ -6,15 +6,26 @@ use std::{
 
 use tempfile::TempDir;
 
-fn render(directory: &TempDir, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_phase-cli"))
+fn cli_command(directory: &TempDir) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_phase-cli"));
+    command
         .current_dir(directory.path())
+        .env_remove("PHASE_LOG")
         .env_remove("SYMBOLICA_LICENSE")
-        .env("SYMBOLICA_HIDE_BANNER", "1")
-        .args(["render", "-o", "plot.png"])
-        .args(args)
-        .output()
-        .unwrap()
+        .env("SYMBOLICA_HIDE_BANNER", "1");
+
+    command
+}
+
+fn render_command(directory: &TempDir) -> Command {
+    let mut command = cli_command(directory);
+    command.args(["render", "-o", "plot.png"]);
+
+    command
+}
+
+fn render(directory: &TempDir, args: &[&str]) -> Output {
+    render_command(directory).args(args).output().unwrap()
 }
 
 fn decode(directory: &TempDir, width: u32, height: u32) -> Vec<u8> {
@@ -27,6 +38,150 @@ fn decode(directory: &TempDir, width: u32, height: u32) -> Vec<u8> {
     assert_eq!(frame.bit_depth, png::BitDepth::Eight);
     reader.finish().unwrap();
     bytes
+}
+
+#[test]
+fn verbosity_flags_select_debug_and_trace_on_either_side_of_render() {
+    let directory = tempfile::tempdir().unwrap();
+    let args = ["z^2+7", "--width", "3", "--force"];
+    let normal = render(&directory, &args);
+    assert!(normal.status.success(), "{normal:?}");
+    let expected = decode(&directory, 3, 3);
+
+    for (flags, trace) in [
+        (["-v", "render"], false),
+        (["render", "--verbose"], false),
+        (["-vv", "render"], true),
+    ] {
+        let output = cli_command(&directory)
+            .args(flags)
+            .args(["-o", "plot.png"])
+            .args(args)
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.stdout, normal.stdout);
+        assert_eq!(decode(&directory, 3, 3), expected);
+
+        let diagnostics = String::from_utf8(output.stderr).unwrap();
+        assert!(diagnostics.contains("evaluator=batched"), "{diagnostics}");
+        assert!(diagnostics.contains("workers=1"), "{diagnostics}");
+        assert_eq!(
+            diagnostics.contains("overwrite=true"),
+            trace,
+            "{diagnostics}"
+        );
+        assert!(!diagnostics.contains(args[0]));
+    }
+}
+
+#[test]
+fn quiet_overrides_debug_logging_and_keeps_results_and_errors() {
+    let directory = tempfile::tempdir().unwrap();
+    let args = ["z", "--width", "1", "--force"];
+    let normal = render(&directory, &args);
+    assert!(normal.status.success(), "{normal:?}");
+
+    let quiet = render_command(&directory)
+        .env("PHASE_LOG", "debug")
+        .arg("--quiet")
+        .args(args)
+        .output()
+        .unwrap();
+
+    assert!(quiet.status.success(), "{quiet:?}");
+    assert_eq!(quiet.stdout, normal.stdout);
+    assert!(quiet.stderr.is_empty(), "{quiet:?}");
+
+    let failed = render(&directory, &["-q", "z"]);
+    assert!(!failed.status.success());
+    assert!(String::from_utf8_lossy(&failed.stderr).contains("already exists"));
+}
+
+#[test]
+fn debug_render_explains_worker_limits_without_changing_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let args = [
+        "z^2+7",
+        "--width",
+        "257",
+        "--height",
+        "347",
+        "--threads",
+        "4",
+        "--force",
+    ];
+
+    let normal = render(&directory, &args);
+    assert!(normal.status.success(), "{normal:?}");
+    assert!(normal.stderr.is_empty(), "{normal:?}");
+    let expected = decode(&directory, 257, 347);
+
+    let debug = render_command(&directory)
+        .env("PHASE_LOG", "debug")
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(debug.status.success(), "{debug:?}");
+    assert_eq!(debug.stdout, normal.stdout);
+    assert_eq!(decode(&directory, 257, 347), expected);
+
+    let diagnostics = String::from_utf8(debug.stderr).unwrap();
+    for field in [
+        "width=257",
+        "height=347",
+        "evaluator=batched",
+        "requested_threads=4",
+        "available_threads=",
+        "strips=3",
+        "workers=1",
+    ] {
+        assert_eq!(
+            diagnostics.matches(field).count(),
+            1,
+            "{field} in {diagnostics}"
+        );
+    }
+
+    assert!(!diagnostics.contains(args[0]));
+}
+
+#[test]
+fn debug_render_reports_automatic_threads_and_conditional_evaluation() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = render_command(&directory)
+        .env("PHASE_LOG", "debug")
+        .args(["if(z, 1, -1)", "--width", "1"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+
+    let diagnostics = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        diagnostics.contains("requested_threads=auto"),
+        "{diagnostics}"
+    );
+    assert!(diagnostics.contains("evaluator=scalar"), "{diagnostics}");
+}
+
+#[test]
+fn debug_render_preserves_licence_redaction() {
+    let directory = tempfile::tempdir().unwrap();
+    let args = ["z", "--license", "S-private-argument"];
+    let normal = render(&directory, &args);
+    let debug = render_command(&directory)
+        .env("PHASE_LOG", "debug")
+        .args(args)
+        .output()
+        .unwrap();
+
+    assert!(!debug.status.success());
+    assert_eq!(debug.status, normal.status);
+    assert_eq!(debug.stderr, normal.stderr);
+    assert!(!String::from_utf8_lossy(&debug.stderr).contains("private"));
+    assert!(debug.stdout.is_empty());
+    assert!(!directory.path().join("plot.png").exists());
 }
 
 #[test]

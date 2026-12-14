@@ -10,6 +10,46 @@ fn compile(source: &str) -> Evaluator {
     build_evaluator(parse(source).unwrap(), &[parse("z").unwrap()], &[], &[]).unwrap()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+proptest::proptest! {
+    // Integration tests live outside src, so keep failing seeds beside this file.
+    #![proptest_config(proptest::test_runner::Config::with_failure_persistence(
+        proptest::test_runner::FileFailurePersistence::WithSource("proptest-regressions")
+    ))]
+
+    #[test]
+    fn arbitrary_strip_partitions_match_a_full_render(
+        width in 1usize..=25,
+        strip_heights in proptest::collection::vec(1usize..=7, 1..=8),
+        polar in proptest::bool::ANY,
+        conditional in proptest::bool::ANY,
+    ) {
+        let domain = if polar {
+            GridDomain::from(PolarDomain::new((0.0, 2.0), (-3.0, 3.0)).unwrap())
+        } else {
+            GridDomain::from(Domain::new((-1.0, 2.0), (-2.0, 1.0)).unwrap())
+        };
+
+        let height = strip_heights.iter().sum();
+        let grid = Grid::new(domain.clone(), (width, height)).unwrap();
+        let mut evaluator = compile(if conditional { "if(z, z^2, -1)" } else { "z^2 + 1" });
+        let expected = render_phase_rgb(&mut evaluator, domain, (width, height)).unwrap();
+
+        // Work backwards so each strip must use global image coordinates.
+        let stride = width * 3;
+        let mut actual = vec![0; height * stride];
+        let mut end = height;
+        for rows in strip_heights {
+            let start = end - rows;
+            let strip = &mut actual[start * stride..end * stride];
+            render_phase_region(&mut evaluator, &grid, start..end, strip).unwrap();
+            end = start;
+        }
+
+        proptest::prop_assert_eq!(actual, expected);
+    }
+}
+
 #[test]
 fn independently_rendered_strips_match_the_full_image_and_numerical_rows() {
     for domain in [
