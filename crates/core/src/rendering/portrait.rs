@@ -215,4 +215,51 @@ mod tests {
 
         assert_eq!(samples, [(4.0, -3.0)]);
     }
+
+    /// A polar pixel is centred in radius and angle before conversion to
+    /// Cartesian coordinates. The single column spans radii 1 to 2, so both
+    /// samples must have radius 1.5. Checking the angle alone would miss a
+    /// wrong radius because the identity function has the same hue along a ray.
+    ///
+    /// The top row covers 45° to 90° and the bottom row covers 0° to 45°.
+    /// Their midpoints must arrive in descending order, 67.5° then 22.5°.
+    #[test]
+    fn polar_pixels_sample_midpoints_in_radius_and_descending_angle() {
+        use std::f64::consts::{FRAC_PI_2, FRAC_PI_8};
+
+        use crate::sampling::PolarDomain;
+
+        let domain = PolarDomain::new((1.0, 2.0), (0.0, FRAC_PI_2)).unwrap();
+        let grid = Grid::new(domain, (1, 2)).unwrap();
+        let samples = image_coordinates(&grid, 0..2);
+
+        let expected_angles = [3.0 * FRAC_PI_8, FRAC_PI_8];
+        assert_eq!(samples.len(), expected_angles.len());
+
+        // Allow for rounding in the conversion to Cartesian coordinates and back.
+        let tolerance = 4.0 * f64::EPSILON;
+        for ((real, imag), expected_angle) in samples.into_iter().zip(expected_angles) {
+            let radius = real.hypot(imag);
+            let angle = imag.atan2(real);
+
+            approx::assert_abs_diff_eq!(radius, 1.5, epsilon = tolerance);
+            approx::assert_abs_diff_eq!(angle, expected_angle, epsilon = tolerance);
+        }
+    }
+
+    /// Only the last row needs to fit in memory. With height H and imaginary
+    /// bounds `[0, 2]`, that row spans `[0, 2/H]` and its centre lies at `1/H`.
+    /// Measuring from zero keeps this tiny offset visible even when converting
+    /// the last row index and the height to `f64` would give the same value.
+    #[test]
+    fn last_row_of_a_maximally_tall_image_preserves_the_half_pixel_offset() {
+        let height = usize::MAX;
+        let domain = Domain::new((0.0, 1.0), (0.0, 2.0)).unwrap();
+        let grid = Grid::new(domain, (1, height)).unwrap();
+        let samples = image_coordinates(&grid, height - 1..height);
+
+        // On a 64-bit target an absolute tolerance of f64::EPSILON would accept zero.
+        let expected_imag = 1.0 / height as f64;
+        assert_eq!(samples, [(0.5, expected_imag)]);
+    }
 }
