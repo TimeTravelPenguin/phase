@@ -27,10 +27,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MDBOOK_VERSION: "0.5.4"
+      MDBOOK_TYPST_MATH_VERSION: "0.4.0"
     steps:
       - uses: actions/checkout@v4
       - name: Install mdBook
         run: cargo +stable install mdbook --version "$MDBOOK_VERSION" --locked
+      - name: Install mdbook-typst-math
+        run: cargo +stable install mdbook-typst-math --version "$MDBOOK_TYPST_MATH_VERSION" --locked
       - name: Build documentation
         run: |
           mkdir -p docs/theme
