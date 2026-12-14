@@ -5,8 +5,9 @@ use crate::evaluation::EvaluationError;
 
 /// Immutable geometry shared by numerical sampling and image rendering.
 ///
-/// Rows increase in imaginary coordinate or polar angle. Columns increase in
-/// real coordinate or radius. A one-sample axis uses its lower bound.
+/// Numerical rows increase in imaginary coordinate or polar angle. Columns
+/// increase in real coordinate or radius. A single numerical sample uses the
+/// lower bound. The pixel view uses cell centres and counts rows from the top.
 #[derive(Debug, Clone, Copy)]
 pub struct Grid {
     columns: Axis,
@@ -14,10 +15,36 @@ pub struct Grid {
     coordinates: Coordinates,
 }
 
+/// A borrowed view of a validated grid in image order.
+///
+/// The bounds are the outer edges of the image. Keeping the grid reference
+/// private gives image code a row method that always samples pixel centres.
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PixelGrid<'grid>(&'grid Grid);
+
 #[derive(Debug, Clone, Copy)]
 enum Coordinates {
     Cartesian,
     Polar,
+}
+
+impl Coordinates {
+    /// Convert horizontal coordinates to complex points along a fixed row.
+    ///
+    /// A Cartesian row fixes the imaginary component. A polar row fixes the
+    /// angle, so every radius in the row shares one sine and cosine pair.
+    fn prepare_row(self, vertical: f64) -> impl Fn(f64) -> Complex<f64> {
+        let rotation = match self {
+            Self::Cartesian => None,
+            Self::Polar => Some(vertical.sin_cos()),
+        };
+
+        move |horizontal| match rotation {
+            None => Complex::new(horizontal, vertical),
+            Some((sin, cos)) => Complex::new(horizontal * cos, horizontal * sin),
+        }
+    }
 }
 
 impl Grid {
@@ -49,21 +76,41 @@ impl Grid {
         self.rows.count
     }
 
-    /// Prepare a row once, including the polar rotation where applicable.
-    pub(crate) fn row(&self, index: usize) -> impl Fn(usize) -> Complex<f64> + '_ {
-        let row = self.rows.at(index);
-        let rotation = match self.coordinates {
-            Coordinates::Cartesian => None,
-            Coordinates::Polar => Some(row.sin_cos()),
-        };
+    /// Borrow the same bounds and dimensions for pixel-centre sampling.
+    pub(crate) fn pixels(&self) -> PixelGrid<'_> {
+        PixelGrid(self)
+    }
 
-        move |column| {
-            let x = self.columns.at(column);
-            match rotation {
-                None => Complex::new(x, row),
-                Some((sin, cos)) => Complex::new(x * cos, x * sin),
-            }
-        }
+    /// Prepare a numerical row, counting upwards from the lower bound.
+    pub(crate) fn row(&self, index: usize) -> impl Fn(usize) -> Complex<f64> + '_ {
+        let to_complex = self.coordinates.prepare_row(self.rows.at(index));
+        move |column| to_complex(self.columns.at(column))
+    }
+}
+
+impl<'grid> PixelGrid<'grid> {
+    /// Number of pixel columns in the full image.
+    pub(crate) fn width(self) -> usize {
+        self.0.width()
+    }
+
+    /// Number of pixel rows in the full image.
+    pub(crate) fn height(self) -> usize {
+        self.0.height()
+    }
+
+    /// Prepare a row of pixel centres, counting down from the top of the image.
+    ///
+    /// Reverse the global row index before sampling the ascending axis. This
+    /// keeps the same coordinates when rendering a strip in isolation.
+    pub(crate) fn row(self, image_row: usize) -> impl Fn(usize) -> Complex<f64> + 'grid {
+        debug_assert!(image_row < self.height());
+        let grid = self.0;
+        let ascending_row = self.height() - 1 - image_row;
+        let vertical = grid.rows.cell_centre(ascending_row);
+        let to_complex = grid.coordinates.prepare_row(vertical);
+
+        move |column| to_complex(grid.columns.cell_centre(column))
     }
 }
 
@@ -128,7 +175,66 @@ impl Axis {
 
 #[cfg(test)]
 mod tests {
-    use super::Axis;
+    use symbolica::prelude::Complex;
+
+    use super::{Axis, Grid};
+    use crate::sampling::{Domain, PolarDomain};
+
+    /// The same bounds describe numerical endpoints and pixel edges. A 2 × 3
+    /// image has two columns of width four and three rows of height two.
+    /// Its first row samples the top cell while numerical rows start below.
+    #[test]
+    fn pixel_rows_descend_from_the_top_while_numerical_rows_ascend() {
+        let domain = Domain::new((-3.0, 5.0), (-4.0, 2.0)).unwrap();
+        let grid = Grid::new(domain, (2, 3)).unwrap();
+        let pixels = grid.pixels();
+
+        assert_eq!((pixels.width(), pixels.height()), (2, 3));
+        for (row, imag) in [1.0, -1.0, -3.0].into_iter().enumerate() {
+            let point_at = pixels.row(row);
+            assert_eq!(point_at(0), Complex::new(-1.0, imag));
+            assert_eq!(point_at(1), Complex::new(3.0, imag));
+        }
+
+        assert_eq!(grid.row(0)(0), Complex::new(-3.0, -4.0));
+        assert_eq!(grid.row(2)(1), Complex::new(5.0, 2.0));
+    }
+
+    /// The upper half-plane splits into rows centred at 135° and 45°.
+    /// At radii two and four, both components have magnitude √2 and 2√2
+    /// respectively. Only the real component changes sign between rows.
+    #[test]
+    fn polar_pixel_rows_rotate_each_radius_by_the_row_centre_angle() {
+        use std::f64::consts::{PI, SQRT_2};
+
+        let domain = PolarDomain::new((1.0, 5.0), (0.0, PI)).unwrap();
+        let grid = Grid::new(domain, (2, 2)).unwrap();
+        let pixels = grid.pixels();
+        let top = pixels.row(0);
+        let bottom = pixels.row(1);
+
+        let tolerance = 4.0 * f64::EPSILON;
+        for (column, magnitude) in [SQRT_2, 2.0 * SQRT_2].into_iter().enumerate() {
+            let upper = top(column);
+            let lower = bottom(column);
+
+            approx::assert_abs_diff_eq!(upper.re, -magnitude, epsilon = tolerance);
+            approx::assert_abs_diff_eq!(upper.im, magnitude, epsilon = tolerance);
+            approx::assert_abs_diff_eq!(lower.re, magnitude, epsilon = tolerance);
+            approx::assert_abs_diff_eq!(lower.im, magnitude, epsilon = tolerance);
+        }
+    }
+
+    /// Reversing the final image row must give ascending cell zero, even at
+    /// the largest height. Its centre is half a cell above the lower bound.
+    #[test]
+    fn last_pixel_row_preserves_the_offset_above_zero_at_maximum_height() {
+        let domain = Domain::new((0.0, 1.0), (0.0, 2.0)).unwrap();
+        let grid = Grid::new(domain, (1, usize::MAX)).unwrap();
+        let bottom = grid.pixels().row(usize::MAX - 1);
+
+        assert_eq!(bottom(0), Complex::new(0.5, 1.0 / usize::MAX as f64));
+    }
 
     /// Five cells span four units. Their centres start half a cell (0.4)
     /// inside each bound, whereas the numerical samples include both endpoints.
