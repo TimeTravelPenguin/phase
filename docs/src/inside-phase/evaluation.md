@@ -155,3 +155,98 @@ the function. To recover input coordinates directly, choose the identity
 function, as the [sampling tests](testing.md) do.
 
 </details>
+
+## Why do three different results look red?
+
+Render one pixel over a square centred on the origin. The input is
+`z = 0` in each case. These commands use the CLI's default bounds.
+
+```sh
+phase-cli render 'z + 1' --width 1 -o one.png
+phase-cli render 'z'     --width 1 -o zero.png
+phase-cli render '1/z'   --width 1 -o inverse.png
+```
+
+All three images currently contain the same red pixel, `[255, 0, 0]`.
+Only the first has an ordinary phase of zero degrees. The second
+returns zero, whose argument is undefined. The third attempts division
+by zero. The colours alone cannot tell us which numerical components
+the evaluator produced.
+
+The current `phase_color` asks `atan2` for an angle first. This loses
+information. For example, the pairs `(+0.0, +0.0)` and `(−0.0, +0.0)`
+represent the same complex zero, yet the first gives a hue of 0° and
+the second 180°. One renders red and the other cyan. If the angle
+itself is NaN, the function returns red directly.
+
+### Proposed rules for exceptional outputs
+
+The [portrait design](https://github.com/TimeTravelPenguin/phase/blob/main/openspec/changes/add-enhanced-portraits/design.md)
+examines the real and imaginary components of **the output** before
+computing a hue. The first matching row determines the colour.
+
+| Condition, in order | Example pair (real, imaginary) | Planned RGB8 |
+| --- | --- | --- |
+| Either component is infinite | `(∞, NaN)` | White `[255, 255, 255]` |
+| Either component is NaN | `(NaN, 1)` | Grey `[128, 128, 128]` |
+| Both components equal zero, with any signs | `(−0.0, +0.0)` | Black `[0, 0, 0]` |
+| Finite and nonzero | `(1, 0)` | Ordinary hue, here red `[255, 0, 0]` |
+
+A Typst evaluation of `1/z` at zero produced `(∞, NaN)`. Both of the
+first two conditions apply, so their order matters. White records
+the infinite component. Establishing a mathematical pole would require
+more information about the function near the point.
+
+### Preserve finite hues at both ends of the range
+
+Take `w = t + ti` for any positive finite `t`. Both components are
+equal, so the angle is 45°. Green is three quarters of the way from
+zero to 255. Rounding 191.25 gives `[255, 191, 0]`.
+
+Two useful test inputs are the smallest positive `f64`
+(`f64::from_bits(1)`) and the largest (`f64::MAX`). Computing the
+squared modulus `t² + t²` gives zero for the first and infinity for the
+second. Both inputs still have finite, nonzero components. Checking
+the components directly avoids either misclassification. A tolerance
+around zero would also erase the hue of valid small outputs.
+
+### Why the precision of the angle matters
+
+The current implementation computes the angle in `f64`, converts it
+to degrees and casts the degrees to `f32` for the HSV calculation.
+The varying channel is then widened to `f64`, scaled by 255 and rounded.
+Changing that sequence can move a channel across a rounding boundary.
+
+Consider a point just to the left of the positive imaginary axis.
+The following pixel is centred at `−0.00000001 + i`.
+
+```sh
+phase-cli render z --width 1 --real -0.00000002 0 --imag 0 2 -o rounding.png
+```
+
+Red decreases from 255 to zero between 60° and 120°. Its value before
+rounding is `255 × (120 − hue) / 60`.
+
+| Calculation | Hue in degrees | Red before rounding | RGB8 |
+| --- | ---: | ---: | --- |
+| Current `f32` hue | 90 | 127.5 | `[128, 255, 0]` |
+| Keeping `f64` throughout | ≈ 90.000000573 | ≈ 127.499997565 | `[127, 255, 0]` |
+
+The current CLI produces the first row. A direct test of
+`phase_color` can fix that expectation independently of the grid,
+expression evaluator and PNG encoder.
+
+### Why defer rounding to a whole pixel?
+
+The ordinary renderer uses one sample per pixel. The proposed enhanced
+renderer can combine several samples. Suppose `i` and `1` each cover
+half a pixel. Their red channels are 0.5 and 1 on a scale from 0 to 1.
+
+| Order of operations | Red calculation | Final byte |
+| --- | --- | ---: |
+| Average the channels, then round | `(0.5 + 1) / 2 × 255 = 191.25` | 191 |
+| Round each sample, then average and round | `(128 + 255) / 2 = 191.5` | 192 |
+
+These are two separate precision decisions. Keeping the existing hue
+calculation preserves ordinary colours. Retaining the resulting RGB
+fractions until the pixel is complete avoids a second rounding error.
