@@ -372,13 +372,14 @@ catches a flipped row even though that image also differs from the old one.
 
 ### Run the assertions in Typst
 
-The [Cartesian test](https://github.com/TimeTravelPenguin/phase/blob/main/tests/portrait/cartesian/test.typ)
-uses Tytanic's [compile-only mode](https://typst-community.github.io/tytanic/reference/tests/unit.html).
-From the repository root, run the whole suite with `just test-typst`.
-To run only the Cartesian test, pass its name to the same recipe.
+Both portrait tests use Tytanic's
+[compile-only mode](https://typst-community.github.io/tytanic/reference/tests/unit.html).
+From the repository root, run the whole suite with `just test-typst`
+or choose a test by name.
 
 ```sh
 just test-typst portrait/cartesian
+just test-typst portrait/polar
 ```
 
 The [recipe](https://github.com/TimeTravelPenguin/phase/blob/main/justfile)
@@ -388,6 +389,9 @@ it runs `tt --root . run` with any arguments you supplied. Tytanic takes
 the test name from the directory between `tests/` and `test.typ`.
 Setting the repository as Typst's root lets the test load
 `/target/wasm32-unknown-unknown/release/phase.wasm`.
+
+The [Cartesian test](https://github.com/TimeTravelPenguin/phase/blob/main/tests/portrait/cartesian/test.typ)
+passes the square's bounds and a resolution of three columns by two rows.
 
 ```typ
 #let domain = (real: (-1, 1), imag: (-1, 1))
@@ -416,7 +420,44 @@ the test expects `0, 255, 98`. Comparing two byte buffers directly would
 display `bytes(18)` on both sides. The assertion also catches a missing
 channel, an extra pixel or a reversed row before any image scaling.
 
-This test needs only the current build. The proposed migration test
+The [polar test](https://github.com/TimeTravelPenguin/phase/blob/main/tests/portrait/polar/test.typ)
+changes the domain and resolution. The angle bounds are in radians,
+so `calc.pi / 2` gives the upper edge of the quarter turn.
+
+```typ
+#let domain = (radius: (1, 2), angle: (0, calc.pi / 2))
+#let args = ("z", "z", domain, (1, 2)).map(cbor.encode)
+```
+
+Each row contains one pixel. The same assertion checks the two
+[predicted triples](#divide-a-quarter-turn-into-two-rows) in image order.
+The first triple alone helps identify two different mistakes.
+
+| First sample | Angle | First RGB triple |
+| --- | ---: | --- |
+| Top centre | 67.5° | `[223, 255, 0]` |
+| Upper endpoint | 90° | `[128, 255, 0]` |
+| Bottom centre if rows are reversed | 22.5° | `[255, 96, 0]` |
+
+At any of these angles, changing the radius from 1.5 to 1 would leave
+the hue unchanged. The [Rust coordinate test](#seven-ways-to-expose-a-wrong-answer)
+checks the radius before colour conversion discards it.
+
+### Why call the plugin directly?
+
+The Cartesian and polar tests each load the plugin, encode four
+arguments and call `phase_rgb`. Those few repeated lines show exactly
+what a Typst caller sends to the WASM export. The planned Typst package
+will handle that work for authors and place the portrait in a figure
+with axes, ticks and a colour bar.
+
+Suppose the polar figure shows orange at the top where we expect
+yellow-green. If `phase_rgb` returns `[255, 96, 0]` first for the inputs
+above, the plugin has already put the bottom colour first. If all six
+bytes are correct, a separate package test can check which bounds the
+package sends and how it places the image against the axes.
+
+Both Typst tests need only the current build. The proposed migration test
 would also load the saved endpoint plugin, check its original colours
 and compare both `eval` responses. Tytanic's
 [skip annotation](https://typst-community.github.io/tytanic/reference/tests/annotations.html)

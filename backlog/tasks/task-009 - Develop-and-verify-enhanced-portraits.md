@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-17T10:20:12Z'
+updated_date: '2026-12-17T10:23:40Z'
 labels:
   - rendering
   - level-sets
@@ -95,4 +95,6 @@ Step 2.3 follow-up. SampleValue::colour selects Rgb::BLACK, Rgb::WHITE and Rgb::
 Step 2.5, Cartesian test. The maintainer chose Tytanic for Typst regression tests. Tytanic 0.4.1 matches Typst 0.15.1 and runs as a development tool without adding dependencies to the WASM plugin. Added tests/portrait/cartesian/test.typ as a compile-only test. It checks all 18 channel values for the 3 × 2 identity portrait against independently predicted pixel-centre colours. In an isolated root the saved pre-migration plugin failed the same assertion with 64 instead of 98 in the first blue channel. After cargo build-wasm --locked the test passed by name and via tt --root . run. All 82 workspace tests passed with the required Symbolica thread permission. Updated Inside Phase with the invocation, CBOR arguments and readable assertion. The book built and 157 link and anchor checks passed. The two-plugin migration check and new ordinary RGB reference remain open.
 
 Step 2.5, test recipe. Added just test-typst to build the locked plugin before running Tytanic. Both the default suite and just test-typst portrait/cartesian passed. An unknown test name reached Tytanic and its error propagated through just. Updated Inside Phase and verified the book build and 158 links and anchors.
+
+Step 2.5, polar test. Added tests/portrait/polar/test.typ for the 1 × 2 identity portrait over radii [1, 2] and angles [0, π/2]. Its six expected bytes check the 67.5° and 22.5° centres in image order. The core coordinate test checks radius separately. With the saved endpoint plugin in an isolated test root the assertion failed as expected with [128, 255, 0, 255, 0, 0]. The current locked WASM build passed just test-typst portrait/polar and both tests passed just test-typst. Updated Inside Phase with the focused command and how to recognise endpoints and reversed rows. The book built and 161 link and anchor checks passed. The numerical migration comparison and new ordinary RGB reference remain open.
 <!-- SECTION:NOTES:END -->
