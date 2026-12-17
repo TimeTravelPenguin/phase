@@ -34,6 +34,12 @@ this may be more desirable for large documents with many different figures.
 
 [Domain Coloring]: https://complex-analysis.com/content/domain_coloring.html
 
+## Features
+
+- [x] Render phase portraits directly in Typst, with hue showing the argument of `f(z)`.
+- [ ] Render enhanced phase portraits with curves of constant phase, constant modulus,
+      or both.
+
 ---
 
 ## Rust workspace
