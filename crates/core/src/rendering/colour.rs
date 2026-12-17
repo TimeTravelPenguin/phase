@@ -34,19 +34,44 @@ pub fn phase_color(value: Complex<f64>) -> [u8; 3] {
 mod tests {
     use super::*;
 
+    /// Wrapping the negative angle leaves blue just below 67.5. For the
+    /// second point, Typst's `f32` hue rounds to 90°, putting red at 127.5.
+    /// Keeping the angle in `f64` throughout would give a red byte of 127.
     #[test]
-    fn phase_color_matches_typst_at_rounding_boundaries_and_undefined_phases() {
+    fn phase_color_matches_typst_at_rounding_boundaries() {
+        let below_real_axis = Complex::new(1.1551157831390042, -0.3286584907477327);
+        let left_of_imaginary_axis = Complex::new(-1e-8, 1.0);
+
+        assert_eq!(phase_color(below_real_axis), [255, 0, 67]);
+        assert_eq!(phase_color(left_of_imaginary_axis), [128, 255, 0]);
+    }
+
+    /// Equal positive components give a 45° hue even when the squared
+    /// modulus would underflow to zero or overflow to infinity.
+    #[test]
+    fn phase_color_preserves_hue_at_finite_extremes() {
+        for component in [f64::from_bits(1), f64::MAX] {
+            let value = Complex::new(component, component);
+
+            assert_eq!(
+                phase_color(value),
+                [255, 191, 0],
+                "component = {component:e}"
+            );
+        }
+    }
+
+    /// Record how the current angle calculation colours signed zero, NaN
+    /// and infinity separately from the finite hues we want to preserve.
+    #[test]
+    fn phase_color_records_current_exceptional_colours() {
         for (value, expected) in [
-            (
-                Complex::new(1.1551157831390042, -0.3286584907477327),
-                [255, 0, 67],
-            ),
             (Complex::new(0.0, 0.0), [255, 0, 0]),
             (Complex::new(-0.0, 0.0), [0, 255, 255]),
             (Complex::new(f64::NAN, 1.0), [255, 0, 0]),
             (Complex::new(f64::INFINITY, f64::INFINITY), [255, 191, 0]),
         ] {
-            assert_eq!(phase_color(value), expected);
+            assert_eq!(phase_color(value), expected, "value = {value:?}");
         }
     }
 }

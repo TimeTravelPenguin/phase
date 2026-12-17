@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-17T07:45:35Z'
+updated_date: '2026-12-17T07:54:21Z'
 labels:
   - rendering
   - level-sets
@@ -79,4 +79,6 @@ Step 2.4, tall-image test. Reproduced the old first-row colour failure. The test
 Step 2.4, CLI polar PNG. Reproduced the endpoint mismatch before checking the full 3 × 3 image as three rows of RGB triples. At +60°, 0° and −60° the identity function gives yellow, red and magenta. Two borrowed slices expose all 27 expected bytes in image order. Grouped the CLI and region tests for readability. The focused test and all 17 CLI integration tests passed. Workspace nextest ran 72 tests with 71 passing. Only the WASM portrait binding test still expects endpoint colours and awaits separate review. Formatting, the wasm32 region test check, the locked plugin build and four Typst RGB checks passed. Inside Phase explains the angles, radii and byte comparison. The book built and 117 links and anchors passed offline browser checks. TASK-017 tracks named constants for numerical CLI arguments.
 
 Step 2.4, WASM portrait tests. Split the binding test into Cartesian, polar and invalid-resolution cases with a private render_identity helper. With the old endpoint predictions, both image tests failed independently and both error checks passed. The centre predictions now match all 18 Cartesian and 6 polar bytes. All 74 locked workspace tests passed, including the region, tall-row and restricted 257 × 347 checks. The wasm32 test build check, locked plugin build, four RGB assertions in the local Typst smoke document, rustfmt, WASM test Clippy and strict OpenSpec validation passed. Inside Phase now covers the helper, both colour derivations and the error variants. The book built and 127 links and anchors passed the offline browser check. Marked 2.4 complete. No production changes. The permanent Typst migration fixture is still a separate step.
+
+Step 2.3, finite colour regression tests only. Split the original combined test into rounding, finite extremes and current exceptional outputs. Preserved every existing case. Added the point just left of the positive imaginary axis and equal components at the smallest positive subnormal and largest finite f64. All three tests passed with phase_color unchanged. Independent Typst HSV calculations matched all four finite expectations, including blue just below 67.5 and red exactly 127.5. All 76 locked workspace tests passed. Rustfmt, core test Clippy, wasm32 core test compilation, the locked plugin build and four Typst RGB assertions passed. Inside Phase documents the inputs, rounding and independent checks. The book built and 134 links and anchors passed offline browser checks. Step 2.3 remains open for floating RGB and exceptional precedence.
 <!-- SECTION:NOTES:END -->

@@ -179,6 +179,14 @@ represent the same complex zero, yet the first gives a hue of 0° and
 the second 180°. One renders red and the other cyan. If the angle
 itself is NaN, the function returns red directly.
 
+The [colour tests](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/colour.rs)
+pass complex outputs straight to `phase_color`. This isolates the
+conversion from the grid, expression evaluator and PNG encoder.
+`phase_color_records_current_exceptional_colours` checks the two
+signed zeros above, `(NaN, 1)` and `(∞, ∞)`. Keeping those four
+expectations in their own test lets the exceptional colours change
+while the finite rounding and magnitude tests stay fixed.
+
 ### Proposed rules for exceptional outputs
 
 The [portrait design](https://github.com/TimeTravelPenguin/phase/blob/main/openspec/changes/add-enhanced-portraits/design.md)
@@ -203,12 +211,24 @@ Take `w = t + ti` for any positive finite `t`. Both components are
 equal, so the angle is 45°. Green is three quarters of the way from
 zero to 255. Rounding 191.25 gives `[255, 191, 0]`.
 
-Two useful test inputs are the smallest positive `f64`
-(`f64::from_bits(1)`) and the largest (`f64::MAX`). Computing the
-squared modulus `t² + t²` gives zero for the first and infinity for the
-second. Both inputs still have finite, nonzero components. Checking
-the components directly avoids either misclassification. A tolerance
-around zero would also erase the hue of valid small outputs.
+`phase_color_preserves_hue_at_finite_extremes` checks this prediction
+for two choices of `t`.
+
+| Component | Meaning | Result of computing `t² + t²` in `f64` |
+| --- | --- | --- |
+| `f64::from_bits(1)` | Smallest positive subnormal | Zero |
+| `f64::MAX` | Largest finite value | Infinity |
+
+`from_bits(1)` sets only the lowest bit of the floating-point
+representation. This gives a smaller value than `f64::MIN_POSITIVE`,
+which is the smallest positive **normal** value. A tolerance around
+zero would erase the hue of such a small output.
+
+Both pairs have finite, nonzero components. Checking the components
+directly avoids the underflow and overflow in the last column.
+The current angle calculation also gives `[255, 191, 0]` for `(∞, ∞)`.
+Once infinite outputs become white, this test will catch an accidental
+reclassification of the largest finite pair.
 
 ### Why the precision of the angle matters
 
@@ -232,9 +252,20 @@ rounding is `255 × (120 − hue) / 60`.
 | Current `f32` hue | 90 | 127.5 | `[128, 255, 0]` |
 | Keeping `f64` throughout | ≈ 90.000000573 | ≈ 127.499997565 | `[127, 255, 0]` |
 
-The current CLI produces the first row. A direct test of
-`phase_color` can fix that expectation independently of the grid,
-expression evaluator and PNG encoder.
+The CLI produces the first row. The unit test
+`phase_color_matches_typst_at_rounding_boundaries` checks that same
+red byte alongside a second rounding case. The point
+`1.1551157831390042 − 0.3286584907477327i` lies below the
+positive real axis. Adding 360° to its negative angle gives a hue of
+about 344.118°. The blue channel reaches approximately 67.49982, so
+it rounds down to 67. Together the two cases check a channel just
+below a half and one exactly on a half.
+
+To check either prediction independently in Typst, use
+`calc.atan2(real, imag)` and convert `color.hsv(angle, 100%, 100%)`
+with `rgb`. Typst takes the real coordinate first here. Rust writes the
+same calculation as `imag.atan2(real)`. Multiply each RGB ratio by 255
+before rounding.
 
 ### Why defer rounding to a whole pixel?
 
