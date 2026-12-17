@@ -70,6 +70,10 @@ does not give permission to work through the remaining steps unattended.
 
 ## Maintain the Inside Phase walkthrough
 
+Keep the root README short. Preserve the maintainer's introduction and
+existing sections. Limit additions to basic usage, example images and
+developer setup. Put detailed explanations and migration guidance in the book.
+
 Treat [Inside Phase](docs/src/inside-phase/index.md) in the mdBook as part of
 every coding task. Carry each substantive explanation, decision and correction
 into the relevant chapter as the work progresses, including insights from
