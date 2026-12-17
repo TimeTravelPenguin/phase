@@ -447,9 +447,7 @@ checks the radius before colour conversion discards it.
 
 The Cartesian and polar tests each load the plugin, encode four
 arguments and call `phase_rgb`. Those few repeated lines show exactly
-what a Typst caller sends to the WASM export. The planned Typst package
-will handle that work for authors and place the portrait in a figure
-with axes, ticks and a colour bar.
+what a Typst caller sends to the WASM export.
 
 Suppose the polar figure shows orange at the top where we expect
 yellow-green. If `phase_rgb` returns `[255, 96, 0]` first for the inputs
@@ -462,8 +460,26 @@ would also load the saved endpoint plugin, check its original colours
 and compare both `eval` responses. Tytanic's
 [skip annotation](https://typst-community.github.io/tytanic/reference/tests/annotations.html)
 would let us run that check explicitly when both builds are available.
-A visual reference could answer a separate question, such as whether
-a contour lines up with the axes on the finished page.
+
+### What can we test before packaging?
+
+The proposed local `portrait` helper would choose between `phase_rgb`
+for ordinary portraits and `phase_rgb_with` for configurable ones. Its
+contour constructors would translate an author's Typst values into the
+settings the plugin expects. We can test that translation independently
+of the figure layout.
+
+For example, suppose an author requests 12 phase contours spaced 30°
+apart, starting at 0°, with bounds `(0deg, 450deg)`. The helper must
+send the full interval from 0 to 5π/2 radians. Reducing 450° to 90°
+preserves the final direction but loses a whole turn. The shorter
+interval selects just four directions, 0°, 30°, 60° and 90°. The full
+interval selects all 12 once.
+
+The planned Typst package would also place the portrait in a figure
+with axes, ticks and a colour bar. A visual test could then check
+whether a highlighted unit circle for `f(z) = z` crosses the real axis
+at the ticks labelled −1 and 1.
 
 ## Render a row when the full image cannot fit
 
