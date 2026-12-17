@@ -133,27 +133,261 @@ natively. The plugin supplies its own randomness function when linked.
 
 ## Read a failing image comparison
 
-The seven coordinate tests now pass. Four older image tests still expect
-endpoint samples. Their first differences show how to work backwards from
-a colour to a sampling decision. In each example `f(z) = z`.
+Start with the first pixel that differs. For the identity function,
+its hue tells us the angle of the input point. Work out which point
+each sampling rule would put there before changing any expected bytes.
 
-| Check | Endpoint prediction | Pixel-centre prediction |
+For example, the 3 × 2 Cartesian case in the
+[Typst RGB binding test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/tests.rs)
+still expects the top-left corner −1 + i. Moving half a cell right and
+half a cell down gives −⅔ + ½i. The CLI example below applies the same
+reasoning to angles.
+
+## Predict a polar PNG from the command line
+
+The [CLI test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/cli/tests/render.rs)
+launches the executable in a temporary directory. The equivalent command
+with an unused output path is
+
+```sh
+phase-cli render w -p w --width 3 --radius 1 2 \
+  --angle -1.5707963267948966 1.5707963267948966 -o plot.png
+```
+
+The first `w` is the expression. The second names its parameter, so the
+function is `f(w) = w`. Omitting `--height` exercises the
+[CLI default](https://github.com/TimeTravelPenguin/phase/blob/main/crates/cli/src/render.rs)
+that uses the width for both dimensions.
+
+Why write out the decimals? The CLI parses the bounds as `f64` values
+separately from the expression. Named constants such as `pi` and `e`
+are planned for numerical arguments. Writing `pi/2` would also require
+arithmetic in those arguments.
+
+### Work from the edges to the hues
+
+The angle arguments are in radians and span −π/2 to π/2. Three rows
+divide this half-turn into 60° intervals. Row zero starts at the upper
+edge, 90°. Moving half a row down places the first centre at 60°.
+Each subsequent centre is another 60° lower.
+
+| Row | Edges, top to bottom | Centre | Hue | RGB8 per pixel |
+| --- | --- | --- | --- | --- |
+| Top | 90° to 30° | 60° | 60° | Yellow `[255, 255, 0]` |
+| Middle | 30° to −30° | 0° | 0° | Red `[255, 0, 0]` |
+| Bottom | −30° to −90° | −60° | 300° | Magenta `[255, 0, 255]` |
+
+Adding one turn to −60° gives 300°. These three hues fall on boundaries
+between [HSV sectors](evaluation.md#what-survives-colouring), so every
+channel is either zero or 255. Endpoint sampling would instead put the
+outer rows at ±90°. The middle row alone cannot distinguish the rules.
+
+The radial interval [1, 2] has width ⅓ per column. Its centres are
+7/6, 3/2 and 11/6. At a fixed angle, multiplying by any positive radius
+leaves the argument unchanged. All three pixels in a row therefore have
+the same colour. This example checks angular sampling and orientation.
+The [polar coordinate tests](#test-the-grid-separately) check the radii
+directly.
+
+### Compare all 27 decoded bytes
+
+The test builds the command with `render_command`, keeping each flag
+beside its values, as in `.args(["--radius", "1", "2"])`. After checking
+that the process succeeded, `decode` checks the PNG dimensions, RGB
+colour type and eight-bit channel depth. It returns the decoded bytes
+in image order.
+
+The expected image has the same shape as the table above. Each inner
+array holds the red, green and blue channels of one pixel. The `; 3`
+repeats that pixel across the row.
+
+```rust,ignore
+let bytes = decode(&directory, 3, 3);
+
+let expected = [
+    [[255, 255, 0]; 3], // +60°
+    [[255, 0, 0]; 3],   //   0°
+    [[255, 0, 255]; 3], // −60°
+];
+
+let pixels = expected.as_flattened();
+assert_eq!(bytes, pixels.as_flattened());
+```
+
+The first `as_flattened()` borrows the nine pixels in row order as
+`&[[u8; 3]]`. The second borrows their 27 channels as `&[u8]`, the
+same sequence the decoder stores in a `Vec<u8>`. Both slices refer to
+the original array. No extra buffer or row offsets are needed.
+Equality checks the length and every channel, so even a single missing
+or extra byte fails the test.
+
+## Render a row when the full image cannot fit
+
+The [tall-image test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/tests/regions.rs)
+sets the width to one and the height `H` to `usize::MAX`. The grid can
+describe this image using just the axis bounds and counts. Its pixel
+count fits in a `usize`. Its RGB8 byte count, `3 × H`, overflows.
+
+The [regional renderer](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/portrait.rs)
+uses the full height to **locate** a row and the length of the requested
+range to **size** its output. Rust ranges exclude their upper bound,
+so the last valid row is `H − 1` and the range can end at `H` itself.
+
+| Request | Number of rows | Required output bytes |
+| --- | ---: | ---: |
+| First row, `0..1` | 1 | 3 |
+| Last row, `H − 1..H` | 1 | 3 |
+| Full image, `0..H` | H | 3 × H |
+
+Both single-row requests must succeed with a three-byte output buffer.
+This catches a renderer that insists the whole image fit before drawing
+any part of it. The test does not measure peak memory or prove a bound
+on all temporary allocations.
+
+### Derive the two colours
+
+The single column covers [0, 1], giving real coordinate 0.5. The imaginary
+span [−1, 1] has cell height `2/H`, so each outer centre sits `1/H` inside
+its edge. For `f(z) = z` the two points are complex conjugates.
+
+| Row | Imaginary coordinate | Hue | RGB8 |
+| --- | --- | --- | --- |
+| First | 1 − 1/H | ≈ 63.435° | `[240, 255, 0]` |
+| Last | −1 + 1/H | ≈ 296.565° | `[240, 0, 255]` |
+
+On a 64-bit target the imaginary coordinates round to ±1 in `f64`.
+On a 32-bit target the small offsets survive. Both give the same rounded
+colours. For the top point, the angle is approximately `atan2(1, 0.5)`.
+Between yellow at 60° and green at 120°, red falls linearly from 255 to
+zero. Its value here is `255 × (120 − 63.435) / 60 ≈ 240.4`.
+
+This also explains the [separate precision test](precision.md). Placing
+the lower bound at zero makes the tiny bottom offset directly observable.
+An eight-bit colour comparison cannot resolve that distance.
+
+### Check both requests before comparing colours
+
+The test gives each call the same three-byte output buffer. After the
+first call, `let top = row;` copies the bytes because `[u8; 3]` implements
+`Copy`. The test can then change `row` without changing `top`.
+
+| Operation | Reusable buffer | Saved top row |
 | --- | --- | --- |
-| Full image in the strip test, 1 × 1 | Lower corner −1 − 2i | Centre 0 |
-| Top row of a very tall image, 1 × `usize::MAX` | Real coordinate 0 | Real coordinate 0.5 |
-| [CLI polar PNG](https://github.com/TimeTravelPenguin/phase/blob/main/crates/cli/tests/render.rs), 3 × 3 | Top angle 90° | Top angle 60° |
-| [Typst RGB binding](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/tests.rs), 3 × 2 | Top left −1 + i | Top left −⅔ + ½i |
+| Initialise with `[42; 3]` | `[42, 42, 42]` | — |
+| Render `0..1` and copy the result | `[240, 255, 0]` | `[240, 255, 0]` |
+| Call `row.fill(42)` | `[42, 42, 42]` | `[240, 255, 0]` |
+| Render `H − 1..H` | `[240, 0, 255]` | `[240, 255, 0]` |
 
-Consider the tall image. Its single column covers [0, 1], so every row
-has real coordinate 0.5. Its imaginary bounds are [−1, 1]. At the top,
-the centre lies at `1 − 1/H`, which rounds to 1 at this height. The
-argument of 0.5 + i is about 63.435°, giving `[240, 255, 0]`. Sampling
-the left edge would give 90° and `[128, 255, 0]`.
+The value 42 is a **sentinel**. It differs from every expected channel.
+Imagine the second call skips the red channel. Without the reset, the
+first row's red value of 240 would still be correct for the second row.
+With the reset, the result would be `[42, 0, 255]`, exposing the missed
+write.
 
-The test's central question is whether a three-byte buffer suffices for
-one requested row even when the full image cannot fit. A colour check
-also tests where that pixel lands. Keeping those two questions separate
-makes it easier to diagnose a failure.
+Each call checks for a rendering error immediately with `.unwrap()`.
+The two exact colour assertions come after both calls. This ordering
+ensures a wrong top colour cannot prevent the test from requesting
+the last row.
+
+## Predict a strip independently
+
+The [fixed strip test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/tests/regions.rs)
+compares a full render with an independent prediction. It then renders
+strips in reverse order and compares the assembled image with the same
+prediction. A failure at the first assertion occurs **before any strip
+is rendered**. A failure at the second means the full image already
+matched the reference.
+
+Consider a single pixel over [−1, 1] × [−2, 2] with `f(z) = z`. Calling
+`evaluate_expression` and reversing the numerical rows would leave the
+single sample at −1 − 2i, giving `[15, 0, 255]`. The pixel centre is 0.
+Its argument is undefined and the current colour function maps this
+particular zero to `[255, 0, 0]`. The disagreement starts at the choice
+of input point.
+
+### Calculate the reference points
+
+The [partition property](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/tests/regions.rs)
+already checks that strips agree with a full render. Both paths call
+`visit_image_rows`, so an error there could make both images wrong in
+exactly the same way. An independent prediction gives the fixed test a
+second way to detect that error.
+
+The test helper `reference_pixel_centres` borrows a `&GridDomain` and
+reads its bounds. It returns a flat `Vec<(f64, f64)>` of real and
+imaginary pairs in display order. The local `centre` function starts
+at the first edge and moves half a cell beyond the requested index.
+
+```rust,ignore
+let centre = |first: f64, last: f64, index: usize, count: usize| {
+    let fraction = (index as f64 + 0.5) / count as f64;
+    first + (last - first) * fraction
+};
+```
+
+| Axis | First edge | Last edge |
+| --- | --- | --- |
+| Column | Minimum real coordinate or radius | Maximum real coordinate or radius |
+| Image row | Maximum imaginary coordinate or angle | Minimum imaginary coordinate or angle |
+
+The outer loop calls `centre(top, bottom, row, height)`. The negative
+span makes each successive row descend. The inner loop calls
+`centre(left, right, column, width)` to move right. For polar images,
+the two values are radius and angle. The helper converts them to
+`(r cos θ, r sin θ)` before appending the point.
+
+The largest fixed case has 19 × 11 = 209 points. Measuring every centre
+from one edge and storing the whole image is practical here. The
+[very tall image](precision.md) shows why the renderer needs another
+approach for extreme sizes.
+
+### Compare the bytes
+
+The test collects the points once per image size and domain. It borrows
+the same list for `z`, `1/z` and `if(z, z^2, -1)`. The two domains,
+five resolutions and three expressions give 30 cases.
+
+```rust,ignore
+let expected: Vec<_> = evaluate_coordinates(&mut evaluator, &points)
+    .unwrap()
+    .into_iter()
+    .flat_map(phase_color)
+    .collect();
+```
+
+[`evaluate_coordinates`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/evaluation/mod.rs)
+preserves point order. Each call to `phase_color` yields three bytes.
+`flat_map` places those bytes consecutively, so `collect` builds a
+`Vec<u8>` that both assertions compare exactly. There is no row reversal
+in the prediction.
+
+The reference bypasses `Grid::row`, `PixelGrid::row` and both render
+functions. It shares expression evaluation and colour conversion.
+Separate tests check those operations. The
+[identity tests](#predict-a-result-before-calling-the-implementation)
+still matter because a change in radius can leave the colour unchanged.
+
+### Start with the last row
+
+Take the 9 × 7 Cartesian case over the same bounds. Three rows per strip
+leave a short strip at the bottom. The test uses `chunks_mut` to borrow
+each strip's destination in the output buffer. Calling `enumerate()`
+before `rev()` keeps the original strip indices 2, 1 and 0 as the test
+walks backwards. Each strip starts at three times its original index.
+
+| Call order | Global rows | Byte range in the assembled image |
+| --- | --- | --- |
+| First | `6..7` | `162..189` |
+| Second | `3..6` | `81..162` |
+| Third | `0..3` | `0..81` |
+
+Each row takes 9 × 3 = 27 bytes. In the first call, column 4 is halfway
+across the image. Row 6 is centred 6½ cell heights below the top edge.
+The sample is `0 − (12/7)i` because `2 − 4 × (6.5 / 7) = −12/7`. For the identity
+function its colour is `[128, 0, 255]`. Look for it at byte offset 12 in
+the strip and 174 in the assembled image. If the worker starts sampling
+at global row zero, the point lands above the origin and turns
+`[128, 255, 0]`.
 
 ## Proving a refactor preserves results
 
