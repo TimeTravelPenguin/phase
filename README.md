@@ -89,8 +89,7 @@ target/release/phase-cli render 'z^2 - 1' --width 2048 \
 
 Either `--radius` or `--angle` selects a polar grid. Radius increases from left
 to right and angle in radians increases from bottom to top. The default polar
-bounds are `[0, 1.5]` and `[-π, π]`. Each axis includes its endpoints. An axis
-with one pixel uses its lower bound.
+bounds are `[0, 1.5]` and `[-π, π]`.
 
 Phase streams full-width strips into a lossless RGB8 PNG. Each rendering thread
 reuses one strip buffer of up to 128 KiB, or one row if it is wider. The CLI

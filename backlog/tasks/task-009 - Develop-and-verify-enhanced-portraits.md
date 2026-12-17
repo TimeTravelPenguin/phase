@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-17T10:23:40Z'
+updated_date: '2026-12-17T11:13:32Z'
 labels:
   - rendering
   - level-sets
@@ -59,6 +59,8 @@ This is a place to track future delivery once the mathematical examples, public 
 Implement the reviewed renderer, Rust API, CLI shorthand and Typst support. Preserve numerical sampling. Follow the [design](../../openspec/changes/add-enhanced-portraits/design.md) and [checklist](../../openspec/changes/add-enhanced-portraits/tasks.md), deferring all CLI dependency changes and advanced JSON input. Verify examples, performance and memory before final review.
 
 Review each coding step with the maintainer. Revise Inside Phase and verify its rendered examples alongside each implementation change.
+
+After steps 2.5 and 2.6, review the proposed Typst API with the maintainer before starting 3.1. Walk through ordinary, combined and highlighted portraits, constructor arguments, defaults, units and diagnostics before deciding how to represent selections and styles in Rust. Treat the local helpers in 6.6 as prototypes. Revisit the full design when implementing the Typst library in DRAFT-001.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -97,4 +99,10 @@ Step 2.5, Cartesian test. The maintainer chose Tytanic for Typst regression test
 Step 2.5, test recipe. Added just test-typst to build the locked plugin before running Tytanic. Both the default suite and just test-typst portrait/cartesian passed. An unknown test name reached Tytanic and its error propagated through just. Updated Inside Phase and verified the book build and 158 links and anchors.
 
 Step 2.5, polar test. Added tests/portrait/polar/test.typ for the 1 × 2 identity portrait over radii [1, 2] and angles [0, π/2]. Its six expected bytes check the 67.5° and 22.5° centres in image order. The core coordinate test checks radius separately. With the saved endpoint plugin in an isolated test root the assertion failed as expected with [128, 255, 0, 255, 0, 0]. The current locked WASM build passed just test-typst portrait/polar and both tests passed just test-typst. Updated Inside Phase with the focused command and how to recognise endpoints and reversed rows. The book built and 161 link and anchor checks passed. The numerical migration comparison and new ordinary RGB reference remain open.
+
+Step 2.5 review. Defer the dedicated Tytanic migration test that would require a historical WASM binary. Keep the existing Cartesian and polar checks against independently predicted RGB bytes, the numerical binding tests and benchmarks/compare.typ for like-for-like builds. Both Tytanic tests passed with the current plugin. The previous one-off comparison found identical 81-byte eval responses on the 3 × 2 identity grid. The separate ordinary RGB reference remains open. DRAFT-001 covers visual PNG comparisons once the library can render figures. Updated Inside Phase and the OpenSpec migration plan. Strict change validation, the book build and 164 links and anchors passed.
+
+Step 2.5 complete for the agreed scope. The maintainer also deferred saving a standalone ordinary RGB reference. Both that reference and the two-plugin migration test are outside the current checklist. Keep the two Tytanic assertions on the current build. DRAFT-001 records the planned PNG comparisons.
+
+Step 2.6, sampling guidance and interface verification. Corrected the README endpoint and singleton guidance, added migration notes and traced one asymmetric pixel in Inside Phase. The locked release CLI produced all four README examples at the expected sizes. For seven small portraits the decoded RGB8 bytes matched phase_rgb through Typst, including Cartesian and polar samples, zero, infinity and NaN. With the identity on [2, 6] × [−4, −2] at 1 × 1, eval returned 2 − 4i while the centre 4 − 3i produced [255, 0, 157]. Verified the 1 × 3 numerical grid and eval_points order including a repeated point. Both Tytanic tests, strict OpenSpec validation, the book build and 165 link and anchor checks passed. Rustdoc remains for separate review.
 <!-- SECTION:NOTES:END -->

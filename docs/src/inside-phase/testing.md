@@ -346,7 +346,7 @@ function. Compiling a Typst document against the built WASM plugin also
 exercises Typst's CBOR encoder and the exported function across the
 plugin boundary. The same two tables predict the bytes for both checks.
 
-### Compare plugins across a sampling change
+### Which results change with pixel sampling?
 
 When a refactor preserves all outputs, the existing
 [`benchmarks/compare.typ`](https://github.com/TimeTravelPenguin/phase/blob/main/benchmarks/compare.typ)
@@ -364,11 +364,26 @@ on which export we call.
 | `eval` starts at the lower left | −1 − i | −1 − i |
 | `phase_rgb` starts at the upper left | −1 + i → `[0, 255, 64]` | −⅔ + ½i → `[0, 255, 98]` |
 
-For `eval`, compare the entire CBOR response byte for byte. For
-`phase_rgb`, check all 18 bytes from each plugin against the expected
-colours for its sampling rule. Checking the old colours catches a
-mistake such as loading the new plugin twice. Checking the new colours
-catches a flipped row even though that image also differs from the old one.
+For `eval`, the three columns include both ends of the real axis, so
+their spacing is `(1 − (−1)) / (3 − 1) = 1`. The two rows lie at the
+imaginary bounds. The identity function returns the input points in
+this order.
+
+| Numerical row | Left | Middle | Right |
+| --- | --- | --- | --- |
+| First | −1 − i | −i | 1 − i |
+| Second | −1 + i | i | 1 + i |
+
+In a one-off comparison, both builds encoded these six values in the
+same 81 bytes of CBOR. The first blue channel of the image changed
+from 64 to 98. The numerical result stayed the same because only the
+portrait renderer switched to pixel centres.
+
+The [Rust binding tests](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/tests.rs)
+check the numerical grid, its CBOR encoding and explicit point results.
+The Typst portrait tests check the current plugin against the colours
+derived above. Anyone who builds Phase can run them without finding an
+older plugin.
 
 ### Run the assertions in Typst
 
@@ -455,12 +470,6 @@ above, the plugin has already put the bottom colour first. If all six
 bytes are correct, a separate package test can check which bounds the
 package sends and how it places the image against the axes.
 
-Both Typst tests need only the current build. The proposed migration test
-would also load the saved endpoint plugin, check its original colours
-and compare both `eval` responses. Tytanic's
-[skip annotation](https://typst-community.github.io/tytanic/reference/tests/annotations.html)
-would let us run that check explicitly when both builds are available.
-
 ### What can we test before packaging?
 
 The proposed local `portrait` helper would choose between `phase_rgb`
@@ -476,10 +485,26 @@ preserves the final direction but loses a whole turn. The shorter
 interval selects just four directions, 0°, 30°, 60° and 90°. The full
 interval selects all 12 once.
 
-The planned Typst package would also place the portrait in a figure
-with axes, ticks and a colour bar. A visual test could then check
-whether a highlighted unit circle for `f(z) = z` crosses the real axis
-at the ticks labelled −1 and 1.
+These helpers are prototypes. Trying the calls early can reveal which
+distinctions the renderer needs to preserve, such as the span of an
+angle interval. When designing the library, review the whole interface
+again, including the defaults, units, error messages and implementation.
+The examples and tests can guide that review even if the helpers change
+or are replaced.
+
+### What can a rendered PNG tell us?
+
+Once the Typst library can place the portrait in a figure, a rendering
+test can compare the finished page with a reviewed PNG reference.
+For example, check that a highlighted unit circle for `f(z) = z`
+crosses the real axis at the ticks labelled −1 and 1. A change in the
+position of the axes could move those ticks while leaving every byte
+from `phase_rgb` unchanged.
+
+The reverse is possible too. In an ordinary portrait, `i` and `2i`
+have different magnitudes but the same hue. A PNG comparison could
+miss that numerical change. Checking `eval` and `eval_points` directly
+keeps the complex values available for comparison.
 
 ## Render a row when the full image cannot fit
 

@@ -4,7 +4,7 @@ title: A Typst package and worked examples
 status: Draft
 assignee: []
 created_date: '2026-12-12T06:39:06Z'
-updated_date: '2026-12-13T04:59:44Z'
+updated_date: '2026-12-17T11:07:13Z'
 labels:
   - typst
   - api
@@ -49,3 +49,11 @@ The Lilaq developer welcomes feature suggestions. If a missing tool becomes a si
 - [ ] #8 A final summary records the outcome, significant decisions and verification results.
 - [ ] #9 All new or modified code matches style requirements and is appropriately documented.
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Begin library implementation with a full design review with the maintainer. Revisit the public API, defaults, units, validation, diagnostics, plugin calls and packaging, figure layout, CLI image imports, examples and tests. Evaluate the local Typst helpers from TASK-009 against those needs. Decide what to keep, revise or replace during this review. Earlier API discussions and working prototypes leave all library choices open.
+
+Once the library can render figures, add regular Tytanic rendering tests that compare the finished pages with reviewed PNG references. Exercise the public library calls and check the alignment of the portrait with axes, ticks and colour bars using the current plugin. Keep numerical results and CBOR encoding covered separately.
+<!-- SECTION:PLAN:END -->

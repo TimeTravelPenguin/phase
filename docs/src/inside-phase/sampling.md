@@ -34,6 +34,32 @@ particularly easy to distinguish. The numerical grid starts at 2 − 4i.
 The pixel's centre is 4 − 3i. A test using only symmetric bounds could
 accidentally pass if the implementation always returned zero for one cell.
 
+## Follow one pixel through the CLI and Typst
+
+Use the same rectangle and the identity function `f(z) = z`. The
+midpoints are `(2 + 6) / 2 = 4` and `(−4 + (−2)) / 2 = −3`. The CLI
+and the plugin therefore colour the point `4 − 3i`.
+
+```sh
+phase-cli render z --width 1 --real 2 6 --imag -4 -2 -o single.png
+```
+
+The height defaults to the width. The PNG contains a single RGB8 pixel.
+Its hue is about 323.13°, between magenta and red. The blue channel
+rounds to `255 × (360 − 323.13) / 60 ≈ 157`, so the decoded pixel is
+`[255, 0, 157]`.
+
+| Typst export | Input for the identity function | Result |
+| --- | --- | --- |
+| `phase_rgb` | The same rectangle at 1 × 1 | Three raw bytes `[255, 0, 157]` |
+| `eval` | The same rectangle at 1 × 1 | One numerical row containing `2 − 4i` |
+| `eval_points` | The centre, the lower-left corner, then the centre again | A flat sequence `4 − 3i`, `2 − 4i`, `4 − 3i` |
+
+The two numerical results are shown after decoding CBOR. To inspect
+the value used to colour a particular pixel, pass its centre to
+`eval_points` as a pair of floating-point coordinates. Calling `eval`
+with the image dimensions would select the lower-left corner here.
+
 ## Locating a pixel on the page
 
 Let `i` be the zero-based column, `j` the zero-based image row, and
