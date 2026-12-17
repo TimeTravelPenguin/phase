@@ -14,6 +14,10 @@ numerical step. A `Coordinates` enum records whether the axes are
 Cartesian or polar. The grid stores enough information to calculate a
 point on demand, without allocating a matrix of points.
 
+`Grid::new(domain, (2, 3))` checks that both dimensions are nonzero.
+It can describe a grid even when a [full image would be too large](testing.md#render-a-row-when-the-full-image-cannot-fit).
+The renderer checks how much storage the requested rows need.
+
 ## Make the choice visible in the type
 
 Imagine two methods on `Grid`, one for numerical coordinates and another
@@ -83,6 +87,20 @@ recovers the bottom cell every time.
 The `move` closure keeps the prepared conversion and a reference to the
 grid. Its lifetime is tied to the original grid, so a row can outlive
 the temporary view that created it.
+
+## Render the bottom row on its own
+
+For the 2 × 3 grid above, passing `2..3` to `render_phase_region`
+selects just the bottom row. Its two centres are −1 − 3i and 3 − 3i.
+The caller supplies six bytes, three per pixel. The last row starts at
+byte 12 in the full image (two preceding rows of six bytes each) and
+at byte zero in this buffer.
+
+A range of `3..3` is valid with an empty buffer. A range of `3..4`
+asks for a row beyond the image. The renderer rejects invalid ranges
+and buffer lengths before it writes anything. Evaluation happens in
+batches, so if a later batch fails, earlier pixels may already be in
+the buffer.
 
 ## Turn two coordinates into a complex number
 

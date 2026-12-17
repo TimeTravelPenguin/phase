@@ -13,6 +13,16 @@ use crate::{
 /// The domain bounds describe the outer edges of the image. Sample each pixel
 /// at its centre, left to right and from the highest imaginary coordinate or
 /// polar angle downwards. Polar centres are midpoints in radius and angle.
+///
+/// The result contains `width * height * 3` bytes. Use [`render_phase_region`]
+/// to render a strip without allocating the full image.
+///
+/// # Errors
+///
+/// Returns [`EvaluationError::InvalidResolution`] for a zero dimension or
+/// [`EvaluationError::ImageTooLarge`] if the image cannot be allocated.
+/// Returns [`EvaluationError::Evaluation`] if the evaluator does not have
+/// exactly one input and one output, or if evaluation fails.
 pub fn render_phase_rgb(
     evaluator: &mut Evaluator,
     domain: impl Into<GridDomain>,
@@ -41,9 +51,20 @@ pub fn render_phase_rgb(
 
 /// Render full-width image rows into a reusable RGB8 buffer.
 ///
-/// Row zero is the top of the image. Pixel centres use the full grid's bounds
-/// and dimensions, so regions join exactly even when rendered out of order.
-/// The output must contain exactly `grid.width() * rows.len() * 3` bytes.
+/// `rows` is a half-open range in the full image, counting from zero at the
+/// top. Pixel centres match [`render_phase_rgb`] even for out-of-order strips.
+/// Supply exactly `grid.width() * rows.len() * 3` bytes, or an empty buffer
+/// for an empty range.
+///
+/// # Errors
+///
+/// Before writing any pixels, this checks for reversed or out-of-bounds
+/// rows ([`EvaluationError::InvalidRowRange`]), byte count overflow
+/// ([`EvaluationError::ImageTooLarge`]) and an incorrectly sized buffer
+/// ([`EvaluationError::InvalidBufferLength`]).
+///
+/// [`EvaluationError::Evaluation`] has the same causes as in [`render_phase_rgb`].
+/// If evaluation fails mid-strip, earlier pixels may already be written.
 pub fn render_phase_region(
     evaluator: &mut Evaluator,
     grid: &Grid,

@@ -16,7 +16,7 @@
 - [x] 2.3 Separate floating colour from RGB8 rounding and implement exceptional precedence. Test all signs of zero, NaN, infinity, mixed pairs, very small finite values and existing hue-rounding boundaries.
 - [x] 2.4 Migrate the region oracle, CLI polar tests and WASM pixel fixtures together using the design's independent expectations. Verify out-of-order strips, empty and invalid buffers, huge single-row reads and the restricted 257 × 347 case.
 - [x] 2.5 Check the current plugin against independently expected Cartesian and polar RGB bytes in Tytanic. Retain `benchmarks/compare.typ` for like-for-like builds.
-- [ ] 2.6 Update grid and rendering rustdoc, README sampling guidance and migration notes. Verify ordinary calls with the release CLI and all three existing exports through Typst.
+- [ ] 2.6 Update grid, rendering and WASM export Rustdoc. Explain sampling and migration in Inside Phase. Verify ordinary calls with the release CLI and all three existing exports through Typst.
 
 The dedicated two-plugin migration test and a separate ordinary RGB reference are deferred. DRAFT-001 covers rendered PNG comparisons once the Typst library can compose figures.
 
@@ -52,7 +52,7 @@ The dedicated two-plugin migration test and a separate ordinary RGB reference ar
 - [ ] 6.4 Stream configured PNGs through the existing safe destination handling. Decode fixtures against native RGB and test no-clobber, successful replacement and preserved destinations on parse, render and output failure. Run the README CLI examples.
 - [ ] 6.5 Add `phase_rgb_with` and strict fifth-argument decoding. Test raw length, ordering, invalid CBOR, trailing data, unrepresentable sizes and exact empty-selection equivalence. Build the release plugin and exercise all four exports from Typst.
 - [ ] 6.6 Supply runnable Typst constructors, reusable styles and combined defaults. Compile ordinary, highlighted and bounded examples, reject bare helper angles and confirm a 450° interval survives encoding.
-- [ ] 6.7 Publish paired Rust, CLI and Typst recipes and interpretation notes in the README and book. Verify each recipe from a clean output directory, including preset equivalence and notation for highlights, shading, zoom and exceptional samples.
+- [ ] 6.7 Publish paired Rust, CLI and Typst recipes and interpretation notes in the book. Verify each recipe from a clean output directory, including preset equivalence and notation for highlights, shading, zoom and exceptional samples.
 
 ## 7. TASK-009 · Verify integration and present evidence
 

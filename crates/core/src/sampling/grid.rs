@@ -5,9 +5,13 @@ use crate::evaluation::EvaluationError;
 
 /// Immutable geometry shared by numerical sampling and image rendering.
 ///
-/// Numerical rows increase in imaginary coordinate or polar angle. Columns
-/// increase in real coordinate or radius. A single numerical sample uses the
-/// lower bound. The pixel view uses cell centres and counts rows from the top.
+/// Columns increase in real coordinate or radius. Numerical rows start at
+/// the lowest imaginary coordinate or polar angle. Each numerical axis
+/// includes both endpoints, or just the lower bound for a single sample.
+///
+/// [Portraits](crate::rendering::render_phase_rgb) use the same bounds as
+/// image edges. Rows start at the top and samples lie at pixel centres.
+/// A single row or column samples the midpoint of its axis.
 #[derive(Debug, Clone, Copy)]
 pub struct Grid {
     columns: Axis,
@@ -48,6 +52,14 @@ impl Coordinates {
 }
 
 impl Grid {
+    /// Store a domain and its `(width, height)` without allocating pixel storage.
+    ///
+    /// The dimensions count real and imaginary coordinates for a Cartesian
+    /// domain, or radii and angles for a polar domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EvaluationError::InvalidResolution`] if either dimension is zero.
     pub fn new(
         domain: impl Into<GridDomain>,
         (width, height): (usize, usize),
@@ -68,10 +80,12 @@ impl Grid {
         })
     }
 
+    /// Number of columns in the full grid.
     pub fn width(&self) -> usize {
         self.columns.count
     }
 
+    /// Number of rows in the full grid.
     pub fn height(&self) -> usize {
         self.rows.count
     }
@@ -114,6 +128,7 @@ impl<'grid> PixelGrid<'grid> {
     }
 }
 
+/// Bounds and count shared by both views. Only numerical samples use `step`.
 #[derive(Debug, Clone, Copy)]
 struct Axis {
     min: f64,
@@ -123,6 +138,8 @@ struct Axis {
 }
 
 impl Axis {
+    /// A single sample has no gaps. Use a divisor of one to avoid dividing
+    /// by zero even though [`Self::at`] never uses the step in that case.
     fn new((min, max): (f64, f64), count: usize) -> Self {
         let step = (max - min) / (count - 1).max(1) as f64;
         Self {
@@ -133,6 +150,8 @@ impl Axis {
         }
     }
 
+    /// Use the stored bounds to avoid rounding the final numerical sample.
+    /// Check `index == 0` first so a one-sample axis returns its lower bound.
     fn at(&self, index: usize) -> f64 {
         if index == 0 {
             self.min

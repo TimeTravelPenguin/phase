@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-17T11:13:32Z'
+updated_date: '2026-12-17T12:36:22Z'
 labels:
   - rendering
   - level-sets
@@ -105,4 +105,6 @@ Step 2.5 review. Defer the dedicated Tytanic migration test that would require a
 Step 2.5 complete for the agreed scope. The maintainer also deferred saving a standalone ordinary RGB reference. Both that reference and the two-plugin migration test are outside the current checklist. Keep the two Tytanic assertions on the current build. DRAFT-001 records the planned PNG comparisons.
 
 Step 2.6, sampling guidance and interface verification. Corrected the README endpoint and singleton guidance, added migration notes and traced one asymmetric pixel in Inside Phase. The locked release CLI produced all four README examples at the expected sizes. For seven small portraits the decoded RGB8 bytes matched phase_rgb through Typst, including Cartesian and polar samples, zero, infinity and NaN. With the identity on [2, 6] × [−4, −2] at 1 × 1, eval returned 2 − 4i while the centre 4 − 3i produced [255, 0, 157]. Verified the 1 × 3 numerical grid and eval_points order including a repeated point. Both Tytanic tests, strict OpenSpec validation, the book build and 165 link and anchor checks passed. Rustdoc remains for separate review.
+
+Step 2.6, core Rustdoc. Documented Grid construction, numerical endpoints, cell centres, RGB allocation and region validation. Inside Phase traces the six bytes of row 2..3 in a 2 × 3 image and explains when a buffer can have partial results. Typst confirmed the last six bytes at offset 12. The maintainer restored a shorter README. Preserved it and directed detailed sampling and migration guidance to the book in the project instructions and change plan. Public and private Rustdoc built with strict link checks. Formatting, 82 workspace tests, locked WASM build, both Tytanic tests, strict OpenSpec validation and the book build passed. Checked 168 book links and anchors. The release WASM hash was unchanged. WASM export documentation remains for review.
 <!-- SECTION:NOTES:END -->

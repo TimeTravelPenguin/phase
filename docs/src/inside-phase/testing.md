@@ -364,6 +364,10 @@ on which export we call.
 | `eval` starts at the lower left | −1 − i | −1 − i |
 | `phase_rgb` starts at the upper left | −1 + i → `[0, 255, 64]` | −⅔ + ½i → `[0, 255, 98]` |
 
+If a document mixes saved PNGs with portraits rendered by the plugin,
+regenerate the older PNGs with the matching CLI build. Images can also
+change where the function returns [zero, infinity or NaN](evaluation.md#four-colours-at-the-same-input).
+
 For `eval`, the three columns include both ends of the real axis, so
 their spacing is `(1 − (−1)) / (3 − 1) = 1`. The two rows lie at the
 imaginary bounds. The identity function returns the input points in
