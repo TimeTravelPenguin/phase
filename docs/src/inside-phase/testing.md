@@ -137,11 +137,11 @@ Start with the first pixel that differs. For the identity function,
 its hue tells us the angle of the input point. Work out which point
 each sampling rule would put there before changing any expected bytes.
 
-For example, the 3 × 2 Cartesian case in the
-[Typst RGB binding test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/tests.rs)
-still expects the top-left corner −1 + i. Moving half a cell right and
-half a cell down gives −⅔ + ½i. The CLI example below applies the same
-reasoning to angles.
+The CLI example below starts with a PNG. The
+[Typst example](#check-the-raw-bytes-returned-to-typst) starts with a
+byte buffer. Once the PNG has been decoded, both examples have the
+same layout. Each pixel contributes three consecutive bytes, red first,
+then green, then blue. Rows run from top to bottom.
 
 ## Predict a polar PNG from the command line
 
@@ -220,6 +220,131 @@ same sequence the decoder stores in a `Vec<u8>`. Both slices refer to
 the original array. No extra buffer or row offsets are needed.
 Equality checks the length and every channel, so even a single missing
 or extra byte fails the test.
+
+## Check the raw bytes returned to Typst
+
+Why would the third byte of a portrait change from 64 to 98 while the
+first two stay at 0 and 255? The
+[Cartesian portrait test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/tests.rs)
+lets us trace that byte back to the top-left sample.
+
+### Four encoded inputs, one image
+
+The three portrait tests share a private helper, `render_identity`. It calls
+[`phase_rgb`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/lib.rs)
+with four separate CBOR byte slices. CBOR is the binary format used to
+pass structured values between Typst and the plugin.
+
+| Argument | Decoded value for the Cartesian example |
+| --- | --- |
+| Expression | `"z"` |
+| Parameter name | `"z"` |
+| Domain | `{"real": [-1, 1], "imag": [-1, 1]}` |
+| Resolution | `[3, 2]`, width first |
+
+Each caller builds a domain map with `json!` and lends the resulting
+`serde_json::Value` to the helper. The error test can reuse the same
+map for both resolutions. The helper uses
+[`codec::encode`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/wasm/src/codec.rs)
+to serialise each input to CBOR.
+
+```rust,ignore
+fn render_identity(domain: &Value, size: (usize, usize)) -> Result<Vec<u8>, Error> {
+    let z = codec::encode("z")?;
+    let domain = codec::encode(domain)?;
+    let resolution = codec::encode(&size)?;
+
+    phase_rgb(&z, &z, &domain, &resolution)
+}
+```
+
+The expression and parameter have different roles but identical spelling,
+so the helper encodes `"z"` once and lends its bytes to both arguments.
+Each `?` returns early if encoding fails. Otherwise the helper passes
+the binding's result straight back to the caller.
+
+On success, `phase_rgb` returns a `Vec<u8>` containing raw RGB8 channels.
+The first pixel starts at byte zero. Decoding the result as CBOR would
+make sense for the numerical `eval` export, which returns structured
+complex values. Typst can pass the portrait bytes straight to its image
+decoder.
+
+### Locate the changed channel in a 3 × 2 image
+
+Both axes span two units. Each column is ⅔ wide and each row is one
+unit high. From the top-left corner −1 + i, move ⅓ right and ½ down
+to reach the first centre, −⅔ + ½i. The table gives the predicted RGB8
+triples in the order that Typst reads them.
+
+| Imaginary part ↓ / real part → | −⅔ | 0 | ⅔ |
+| --- | --- | --- | --- |
+| ½ | `[0, 255, 98]` | `[128, 255, 0]` | `[255, 157, 0]` |
+| −½ | `[0, 98, 255]` | `[128, 0, 255]` | `[255, 0, 157]` |
+
+The first centre lies above the negative real axis. Its angle from
+that axis is `atan((½) / (⅔)) = atan(¾) ≈ 36.87°`. Measured from the
+positive real axis, its hue is therefore `180° − 36.87° ≈ 143.13°`.
+
+Between green at 120° and cyan at 180°, only blue increases. It covers
+the full range from 0 to 255 over 60°. This explains the first difference.
+
+| Sample | Hue | Blue before rounding | Blue byte |
+| --- | ---: | ---: | ---: |
+| Corner −1 + i | 135° | 255 × 15 / 60 = 63.75 | 64 |
+| Centre −⅔ + ½i | ≈ 143.13° | 255 × 23.13 / 60 ≈ 98.30 | 98 |
+
+At the top right, the hue is 36.87°, so green rounds to 157.
+The middle column lies on the imaginary axis. Its two hues remain
+90° and 270° under either sampling rule. Reflecting the top row across
+the real axis negates each angle, swapping green and blue in these
+triples. That gives the bottom row and completes the 18-byte prediction.
+
+### Divide a quarter turn into two rows
+
+The polar case has one column over radii [1, 2], so its radius is 1.5.
+Its angle bounds are zero and π/2 radians. Splitting 90° into two rows
+gives a 45° step. Start half a step below the upper bound.
+
+| Row | Angle | Varying channel before rounding | RGB8 |
+| --- | ---: | --- | --- |
+| Top | 67.5° | Red = 255 × (120 − 67.5) / 60 = 223.125 | `[223, 255, 0]` |
+| Bottom | 22.5° | Green = 255 × 22.5 / 60 = 95.625 | `[255, 96, 0]` |
+
+These six bytes distinguish the two centres from the endpoints at
+90° and 0°. As in the CLI example, the hue alone cannot verify the
+radius.
+
+### Keep failures independent
+
+Separate Cartesian and polar tests let the test runner report both
+mismatches in one run. Each test supplies its own expected RGB triples
+from the geometry above. Calling the renderer's colour function to
+calculate the expectation would hide a mistake shared by both sides.
+
+The Cartesian array groups pixels into rows, just like the
+[CLI example](#compare-all-27-decoded-bytes). Two calls to
+`as_flattened()` expose the 18 channels. The polar image has one
+pixel per row, so the test stores two RGB triples. One call exposes
+all six channels. Both comparisons check the complete byte sequence.
+
+A third test, `portrait_rejects_invalid_resolutions`, keeps the
+`Result` intact so it can match the exact error returned for each size.
+The two invalid sizes exercise different checks in the
+[renderer](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/portrait.rs).
+
+| Resolution | Expected error | Reason |
+| --- | --- | --- |
+| `(0, 1)` | `InvalidResolution` | The grid needs at least one column. |
+| `(usize::MAX, 2)` | `ImageTooLarge` | Multiplying width by height overflows before allocation. |
+
+Both errors must arrive as `Error::Evaluation`. A CBOR failure would
+produce `Error::Codec` and fail the assertion even though the call also
+returned an error.
+
+Running the Rust tests on the host exercises the binding as a Rust
+function. Compiling a Typst document against the built WASM plugin also
+exercises Typst's CBOR encoder and the exported function across the
+plugin boundary. The same two tables predict the bytes for both checks.
 
 ## Render a row when the full image cannot fit
 

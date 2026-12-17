@@ -97,30 +97,66 @@ fn conditional_selects_a_branch_for_each_sample() {
     );
 }
 
+/// Call the portrait binding with the separately encoded arguments Typst supplies.
+/// The identity function uses the same string for the expression and its parameter.
+fn render_identity(domain: &Value, size: (usize, usize)) -> Result<Vec<u8>, Error> {
+    let z = codec::encode("z")?;
+    let domain = codec::encode(domain)?;
+    let resolution = codec::encode(&size)?;
+
+    phase_rgb(&z, &z, &domain, &resolution)
+}
+
+/// The square spans −1 to 1 on both axes. The three column centres are
+/// −2/3, 0 and 2/3. The outer columns distinguish centres from corners,
+/// while the middle column stays on the imaginary axis.
 #[test]
-fn portrait_binding_returns_rgb_pixels_in_image_order() {
-    let z = codec::encode("z").unwrap();
-    let cartesian = codec::encode(&json!({"real": [-1, 1], "imag": [-1, 1]})).unwrap();
-    let polar = codec::encode(&json!({
-        "radius": [1, 2], "angle": [0, std::f64::consts::FRAC_PI_2]
-    }))
-    .unwrap();
-    let render = |domain: &[u8], size: (usize, usize)| {
-        phase_rgb(&z, &z, domain, &codec::encode(&size).unwrap())
-    };
-    assert_eq!(
-        render(&cartesian, (3, 2)).unwrap(),
-        [
-            0, 255, 64, 128, 255, 0, 255, 191, 0, 0, 64, 255, 128, 0, 255, 255, 0, 191,
-        ]
-    );
-    assert_eq!(render(&polar, (1, 2)).unwrap(), [128, 255, 0, 255, 0, 0]);
+fn cartesian_portrait_returns_rgb_pixels_in_image_order() {
+    let domain = json!({"real": [-1, 1], "imag": [-1, 1]});
+
+    let bytes = render_identity(&domain, (3, 2)).unwrap();
+
+    let expected = [
+        [[0, 255, 98], [128, 255, 0], [255, 157, 0]], // Im = +1/2
+        [[0, 98, 255], [128, 0, 255], [255, 0, 157]], // Im = −1/2
+    ];
+
+    let pixels = expected.as_flattened();
+    assert_eq!(bytes, pixels.as_flattened());
+}
+
+/// Two rows divide the quarter turn into 45° cells. The identity function
+/// preserves each centre angle as its hue, with the larger angle first.
+#[test]
+fn polar_portrait_returns_rgb_pixels_in_image_order() {
+    let domain = json!({
+        "radius": [1, 2],
+        "angle": [0, std::f64::consts::FRAC_PI_2]
+    });
+
+    let bytes = render_identity(&domain, (1, 2)).unwrap();
+
+    let expected = [
+        [223, 255, 0], // 67.5°
+        [255, 96, 0],  // 22.5°
+    ];
+
+    assert_eq!(bytes, expected.as_flattened());
+}
+
+/// A zero width fails grid validation. Two rows of maximum width instead
+/// overflow the pixel count before the renderer can allocate the image.
+#[test]
+fn portrait_rejects_invalid_resolutions() {
+    let domain = json!({"real": [-1, 1], "imag": [-1, 1]});
+
     assert!(matches!(
-        render(&cartesian, (0, 1)),
+        render_identity(&domain, (0, 1)),
         Err(Error::Evaluation(EvaluationError::InvalidResolution))
     ));
+
     assert!(matches!(
-        render(&cartesian, (usize::MAX, 2)),
+        render_identity(&domain, (usize::MAX, 2)),
         Err(Error::Evaluation(EvaluationError::ImageTooLarge))
     ));
 }
