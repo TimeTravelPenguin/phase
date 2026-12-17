@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-17T12:36:22Z'
+updated_date: '2026-12-17T12:41:40Z'
 labels:
   - rendering
   - level-sets
@@ -107,4 +107,6 @@ Step 2.5 complete for the agreed scope. The maintainer also deferred saving a st
 Step 2.6, sampling guidance and interface verification. Corrected the README endpoint and singleton guidance, added migration notes and traced one asymmetric pixel in Inside Phase. The locked release CLI produced all four README examples at the expected sizes. For seven small portraits the decoded RGB8 bytes matched phase_rgb through Typst, including Cartesian and polar samples, zero, infinity and NaN. With the identity on [2, 6] × [−4, −2] at 1 × 1, eval returned 2 − 4i while the centre 4 − 3i produced [255, 0, 157]. Verified the 1 × 3 numerical grid and eval_points order including a repeated point. Both Tytanic tests, strict OpenSpec validation, the book build and 165 link and anchor checks passed. Rustdoc remains for separate review.
 
 Step 2.6, core Rustdoc. Documented Grid construction, numerical endpoints, cell centres, RGB allocation and region validation. Inside Phase traces the six bytes of row 2..3 in a 2 × 3 image and explains when a buffer can have partial results. Typst confirmed the last six bytes at offset 12. The maintainer restored a shorter README. Preserved it and directed detailed sampling and migration guidance to the book in the project instructions and change plan. Public and private Rustdoc built with strict link checks. Formatting, 82 workspace tests, locked WASM build, both Tytanic tests, strict OpenSpec validation and the book build passed. Checked 168 book links and anchors. The release WASM hash was unchanged. WASM export documentation remains for review.
+
+Step 2.6 complete. Documented the three WASM exports, CBOR arguments, numerical order, pixel centres, return formats and error categories. The Inside Phase example compiled against the rebuilt plugin and verified nested eval rows, a flat eval_points result with a repeated point and raw phase_rgb bytes. Checked the errors for integer point pairs, zero width, reversed bounds and a malformed expression. All 82 workspace tests and both Tytanic tests passed. The locked release WASM remained 9,716,237 bytes. Only three source line numbers changed, and the existing comparison fixture found all 17 output pairs byte-identical. Public and private Rustdoc link checks, formatting, strict OpenSpec validation, the book build and 170 book link and anchor checks passed. The README was untouched. Pause for the agreed Typst API review before step 3.1.
 <!-- SECTION:NOTES:END -->

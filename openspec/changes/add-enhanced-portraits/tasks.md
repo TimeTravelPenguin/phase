@@ -16,7 +16,7 @@
 - [x] 2.3 Separate floating colour from RGB8 rounding and implement exceptional precedence. Test all signs of zero, NaN, infinity, mixed pairs, very small finite values and existing hue-rounding boundaries.
 - [x] 2.4 Migrate the region oracle, CLI polar tests and WASM pixel fixtures together using the design's independent expectations. Verify out-of-order strips, empty and invalid buffers, huge single-row reads and the restricted 257 × 347 case.
 - [x] 2.5 Check the current plugin against independently expected Cartesian and polar RGB bytes in Tytanic. Retain `benchmarks/compare.typ` for like-for-like builds.
-- [ ] 2.6 Update grid, rendering and WASM export Rustdoc. Explain sampling and migration in Inside Phase. Verify ordinary calls with the release CLI and all three existing exports through Typst.
+- [x] 2.6 Update grid, rendering and WASM export Rustdoc. Explain sampling and migration in Inside Phase. Verify ordinary calls with the release CLI and all three existing exports through Typst.
 
 The dedicated two-plugin migration test and a separate ordinary RGB reference are deferred. DRAFT-001 covers rendered PNG comparisons once the Typst library can compose figures.
 

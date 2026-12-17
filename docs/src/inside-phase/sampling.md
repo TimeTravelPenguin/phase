@@ -55,10 +55,41 @@ rounds to `255 × (360 − 323.13) / 60 ≈ 157`, so the decoded pixel is
 | `eval` | The same rectangle at 1 × 1 | One numerical row containing `2 − 4i` |
 | `eval_points` | The centre, the lower-left corner, then the centre again | A flat sequence `4 − 3i`, `2 − 4i`, `4 − 3i` |
 
-The two numerical results are shown after decoding CBOR. To inspect
-the value used to colour a particular pixel, pass its centre to
-`eval_points` as a pair of floating-point coordinates. Calling `eval`
-with the image dimensions would select the lower-left corner here.
+### Read the three results in Typst
+
+Build the plugin with `cargo build-wasm --locked` and compile the
+following example with the repository as Typst's root. The first two
+calls share [four separately encoded arguments](testing.md#four-encoded-inputs-one-image).
+The third takes an explicit list of points in place of the domain and
+resolution.
+
+```typ
+#let phase = plugin("/target/wasm32-unknown-unknown/release/phase.wasm")
+#let domain = (real: (2, 6), imag: (-4, -2))
+#let args = ("z", "z", domain, (1, 1)).map(cbor.encode)
+
+#let rows = cbor(phase.eval(..args))
+#let pixels = phase.phase_rgb(..args)
+
+#let points = ((4, -3), (2, -4), (4, -3))
+#let pairs = points.map(pair => pair.map(float))
+#let values = cbor(phase.eval_points(..("z", "z", pairs).map(cbor.encode)))
+
+#assert.eq(rows.first().first(), (re: 2, im: -4))
+#assert.eq(array(pixels), (255, 0, 157))
+#assert.eq(values, ((re: 4, im: -3), (re: 2, im: -4), (re: 4, im: -3)))
+```
+
+`rows.first()` selects a row and the second `first()` selects a value
+within it. The portrait already contains RGB8 bytes. Here `array(pixels)`
+exposes the channels for comparison. To display the image, pass `pixels`
+directly to Typst's RGB8 decoder.
+
+The explicit point list lets us inspect both the centre and the corner.
+Its decoder expects floating-point pairs even when the domain accepts
+integer bounds. The inner `map(float)` converts each coordinate before
+CBOR encoding. The last assertion checks that the repeated centre
+survives in its original position in the flat result.
 
 ## Locating a pixel on the page
 

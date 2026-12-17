@@ -341,6 +341,12 @@ Both errors must arrive as `Error::Evaluation`. A CBOR failure would
 produce `Error::Codec` and fail the assertion even though the call also
 returned an error.
 
+The stage that detects the problem determines the error. For example,
+reversed bounds fail while decoding the domain (`Error::Codec`). A
+width of zero decodes as an integer and fails when the core constructs
+the grid (`Error::Evaluation`). A string such as `"z + ("` decodes
+successfully but fails during parsing (`Error::Expression`).
+
 Running the Rust tests on the host exercises the binding as a Rust
 function. Compiling a Typst document against the built WASM plugin also
 exercises Typst's CBOR encoder and the exported function across the
@@ -690,4 +696,8 @@ compares the raw outputs of `eval`, `eval_points` and `phase_rgb` with
 a saved plugin. This is useful when behaviour should stay the same.
 During an intentional change in pixel locations, keep the numerical byte
 checks and compare image bytes to independently derived new expectations.
-The compiled binary can change even when its outputs agree.
+
+A WASM file can contain source locations. Adding a documentation comment
+above an export can move its `wasm_func` attribute to a different line
+and change the file's hash. Comparing the returned bytes checks what
+Typst actually receives.
