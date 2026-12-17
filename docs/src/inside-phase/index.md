@@ -34,6 +34,11 @@ point through three decisions.
    incorrect value, even when the final picture looks right.
 6. [What contours reveal](contours.md) explores why a circle can cross four
    pixels and escape detection at every centre.
+7. [An ordinary portrait in Typst](typst.md) shows how a proposed
+   `portrait` call would supply the four arguments the plugin needs.
+   The [publication guide](typst.md#sizing-a-portrait-for-publication)
+   connects print dimensions to pixel counts and links to the publishers'
+   figure guidelines.
 
 ## Which path does a call take?
 

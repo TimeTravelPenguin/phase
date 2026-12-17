@@ -91,16 +91,29 @@ Keep checked PNG dimensions, streamed writes to a temporary file beside the dest
 
 **WASM and Typst.** Keep `eval`, `eval_points` and `phase_rgb`. Add `phase_rgb_with` in `crates/wasm/src/lib.rs` using the same four separately encoded arguments and a fifth CBOR argument. Decode the map with Ciborium, reject trailing bytes in that argument, validate version and settings, then reuse the compiler and renderer. Check the protocol's result length and fallible allocation before returning contiguous raw RGB8. Map errors through the plugin error type without exposing partial pixels. A separate export avoids changing the arity of existing documents.
 
-Provide runnable local helpers in `examples/portraits.typ` for review before packaging. A `portrait` helper chooses the ordinary or configurable call, supplies quality, encodes arguments separately, then hands the bytes to Typst's RGB8 decoder at the requested dimensions. Require native angle values in phase constructors and convert with `.rad()` before reduction. Use dimensionless width multipliers at this layer. Physical strokes in points need the final layout size.
+Provide runnable local helpers in `examples/portraits.typ` for review before packaging. Require the expression and domain as positional arguments to `portrait` so Typst reports a missing domain before rendering. The `cartesian` constructor requires named `real` and `imag` ranges so the two pairs are easy to distinguish. Use `none` to detect an omitted range and identify the missing axis before calling the plugin.
+
+Default the named `parameter` argument to `"z"`, matching the CLI. Accept an explicit override such as `portrait("w^2 + 1", domain, parameter: "w")`. Pass the selected name as the second CBOR argument without inferring it from the expression.
+
+Omitting `resolution` in Typst requests a 1200 × 1200 raster and preserves the supplied domain, including rectangular bounds. At 100 mm wide this gives about 305 ppi. See the [print calculations and publisher guidance](../../../docs/src/inside-phase/typst.md#sizing-a-portrait-for-publication). For a Cartesian resolution, accept two explicit pixel counts or allow `auto` in either position when the other count is supplied. Derive the missing count from the ratio of the domain spans to give equal scale on both axes up to integer rounding.
+
+Use `resolution((16, 9), width: 1200)` or `resolution((16, 9), height: 675)` to construct the reusable pair `(1200, 675)`. Require a positional width-to-height ratio and exactly one named pixel count. This calculation is independent of the domain.
+
+For both `resolution` and Cartesian `auto`, preserve the supplied count and round only the calculated dimension to the nearest pixel, with exact halves rounded up. An ideal count of 0.5 therefore gives one pixel. If the result rounds to zero, report the calculated dimension and suggest increasing the supplied count or requesting an explicit single row or column. Validate both dimensions in Typst before encoding two positive integers for the plugin.
+
+Typst checks the arguments and its own arithmetic. Leave target-specific size checks and fallible buffer allocation to Rust. Preserve the requested size without a pixel cap or a second calculation of Rust's allocation limits in Typst. For invalid input, name the argument and suggest a correction. For recoverable size or allocation failures, aim for a short plugin error with the dimensions and a suggestion to reduce the resolution. Host failures may prevent a diagnostic. See the [worked example](../../../docs/src/inside-phase/typst.md#explaining-a-failed-render).
+
+The helper chooses the ordinary or configurable call, supplies quality, encodes arguments separately, then hands the bytes to Typst's RGB8 decoder at the requested dimensions. Require native angle values in phase constructors and convert with `.rad()` before reduction. Use dimensionless width multipliers at this layer. Physical strokes in points need the final layout size.
 
 ```typst
+#let domain = cartesian(real: (-2, 2), imag: (-1, 1))
 #let emphasis = contour-style(width: 1.5, opacity: 1.0)
 #let selections = (
   phase-contours(count: 12),
   modulus-contours(ratio: 2),
   modulus-contours(levels: (1,), highlight: true, style: emphasis),
 )
-#portrait("z", domain: domain, contours: selections)
+#portrait("z", domain, resolution: (1200, auto), contours: selections)
 ```
 
 Also expose `default-contours()` as the two default constructors in order. Supply runnable imports, domain and plugin path in the example. Include equivalent calls in the documentation.

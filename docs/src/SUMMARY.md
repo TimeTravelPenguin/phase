@@ -9,3 +9,4 @@
   - [From a row to RGB](inside-phase/evaluation.md)
   - [Testing the sampling rules](inside-phase/testing.md)
   - [What contours reveal](inside-phase/contours.md)
+  - [An ordinary portrait in Typst](inside-phase/typst.md)
