@@ -132,9 +132,9 @@ function. The same visitor then receives one result at a time.
 
 For an ordinary finite nonzero output `w`,
 [`phase_color`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/colour.rs)
-gets the angle from `w.im.atan2(w.re)`, converts to degrees and uses
-full HSV saturation and value. It rounds the resulting channels to
-eight bits. The packed output has three bytes per pixel in RGB order.
+uses `Rgb::from_phase` to calculate a colour and `to_rgb8` to turn it
+into three bytes. The angle comes from `w.im.atan2(w.re)` and sets
+the hue at full HSV saturation and value.
 
 For 2i and 3i the angle is 90°. This is halfway from yellow at 60° to
 green at 120°. Green stays at 255 and blue stays at zero. Red falls
@@ -156,54 +156,122 @@ function, as the [sampling tests](testing.md) do.
 
 </details>
 
-## Why do three different results look red?
+## Four colours at the same input
 
 Render one pixel over a square centred on the origin. The input is
 `z = 0` in each case. These commands use the CLI's default bounds.
 
 ```sh
-phase-cli render 'z + 1' --width 1 -o one.png
-phase-cli render 'z'     --width 1 -o zero.png
-phase-cli render '1/z'   --width 1 -o inverse.png
+phase-cli render 'z + 1'    --width 1 -o one.png
+phase-cli render 'z'        --width 1 -o zero.png
+phase-cli render '1/z'      --width 1 -o inverse.png
+phase-cli render 'sin(1/z)' --width 1 -o undefined.png
 ```
 
-All three images currently contain the same red pixel, `[255, 0, 0]`.
-Only the first has an ordinary phase of zero degrees. The second
-returns zero, whose argument is undefined. The third attempts division
-by zero. The colours alone cannot tell us which numerical components
-the evaluator produced.
+The numerical `eval_points` export lets us inspect the two components
+at the origin independently of the portrait. Here are the observed
+outputs and the corresponding bytes from both the CLI and Typst.
 
-The current `phase_color` asks `atan2` for an angle first. This loses
-information. For example, the pairs `(+0.0, +0.0)` and `(−0.0, +0.0)`
-represent the same complex zero, yet the first gives a hue of 0° and
-the second 180°. One renders red and the other cyan. If the angle
-itself is NaN, the function returns red directly.
+| Expression | Output (real, imaginary) | Classification | RGB8 |
+| --- | --- | --- | --- |
+| `z + 1` | `(1, 0)` | `Ordinary` | Red `[255, 0, 0]` |
+| `z` | `(0, 0)` | `Zero` | Black `[0, 0, 0]` |
+| `1/z` | `(∞, NaN)` | `Infinite` | White `[255, 255, 255]` |
+| `sin(1/z)` | `(NaN, NaN)` | `Undefined` | Grey `[128, 128, 128]` |
 
-The [colour tests](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/colour.rs)
-pass complex outputs straight to `phase_color`. This isolates the
-conversion from the grid, expression evaluator and PNG encoder.
-`phase_color_records_current_exceptional_colours` checks the two
-signed zeros above, `(NaN, 1)` and `(∞, ∞)`. Keeping those four
-expectations in their own test lets the exceptional colours change
-while the finite rounding and magnitude tests stay fixed.
+### Why the order of the checks matters
 
-### Proposed rules for exceptional outputs
+[`SampleValue::classify`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/colour.rs)
+examines the components of **the output** before computing a hue.
 
-The [portrait design](https://github.com/TimeTravelPenguin/phase/blob/main/openspec/changes/add-enhanced-portraits/design.md)
-examines the real and imaginary components of **the output** before
-computing a hue. The first matching row determines the colour.
+1. Either component is infinite. Return `Infinite` even if the other is NaN.
+2. Either component is NaN. Return `Undefined`.
+3. Both components equal zero. Return `Zero` for any combination of signs.
+4. Otherwise, keep the original complex output in `Ordinary`.
 
-| Condition, in order | Example pair (real, imaginary) | Planned RGB8 |
-| --- | --- | --- |
-| Either component is infinite | `(∞, NaN)` | White `[255, 255, 255]` |
-| Either component is NaN | `(NaN, 1)` | Grey `[128, 128, 128]` |
-| Both components equal zero, with any signs | `(−0.0, +0.0)` | Black `[0, 0, 0]` |
-| Finite and nonzero | `(1, 0)` | Ordinary hue, here red `[255, 0, 0]` |
+The reciprocal in the table shows why the infinity check comes first.
+White records the infinite component. Establishing a mathematical pole
+would require more information about the function near the point.
 
-A Typst evaluation of `1/z` at zero produced `(∞, NaN)`. Both of the
-first two conditions apply, so their order matters. White records
-the infinite component. Establishing a mathematical pole would require
-more information about the function near the point.
+Asking `atan2` for an angle first would also lose information. The pairs
+`(+0.0, +0.0)` and `(−0.0, +0.0)` represent the same complex zero but
+give angles of 0° and 180°. Checking the components first ensures
+that both render black.
+
+### Keep the classification until the renderer knows how to use it
+
+At the same input `z = 0`, the function `f(z) = z` gives zero and
+`f(z) = z + 1` gives one. At `z = −1`, the second function gives zero.
+The renderer therefore has to classify the evaluated value `w = f(z)`.
+Checking the input coordinate would miscolour both examples for `z + 1`.
+
+The private enum separates the numerical decision from the colour.
+
+```rust,ignore
+enum SampleValue {
+    Ordinary(Complex<f64>),
+    Zero,
+    Infinite,
+    Undefined,
+}
+```
+
+Only `Ordinary` carries a complex value. The numbers 1 and 2 have the
+same red hue, but a modulus contour at 1 passes through only the first.
+Keeping the complex value available preserves that distinction.
+
+`SampleValue::colour` matches all four variants explicitly, so Rust will
+flag a missing case if a new one is added. Only the ordinary branch
+calls `Rgb::from_phase`. The remaining branches select a named colour.
+
+| Classification | Associated constant | Byte in each channel |
+| --- | --- | ---: |
+| `Zero` | `Rgb::BLACK` | 0 |
+| `Infinite` | `Rgb::WHITE` | 255 |
+| `Undefined` | `Rgb::GREY` | 128 |
+
+Defining the constants in `impl Rgb` keeps the channel arithmetic in
+one place. Each definition calls the private `const fn from_grey8`
+at compile time. Its input is a `u8`, so dividing `level as f64` by
+`255.0` gives a finite fraction in [0, 1]. Copying that fraction into
+red, green and blue guarantees equal channels.
+
+The classification lasts only until the sample has been coloured.
+The numerical exports keep returning the original complex values.
+
+The type alone cannot stop code inside the module from constructing
+`Ordinary` with a zero. The colour tests exercise the classifier through
+`phase_color` with all four signed zeros, both signs of infinity in
+either position, and NaNs alone or paired with infinity. A separate
+property test generates finite, nonzero complex outputs and verifies
+that `Ordinary` preserves both components bit for bit. This includes
+values on the axes, where `(−0.0, 1.0)` is still `i`.
+
+The grey fraction is `128 / 255` in each channel. Using 0.5 would
+also round to byte 128 for a single sample. Average that channel
+with white and the difference becomes visible. The specified grey
+gives `(128 + 255) / 2 = 191.5`, which rounds to 192. Half intensity
+gives `(127.5 + 255) / 2 = 191.25`, which rounds to 191. A test checks
+the fractions before byte conversion to catch this difference.
+
+### A black sample still occupies area
+
+In the proposed enhanced renderer, imagine four colour samples with
+equal weights. One evaluates to zero.
+The other three are ordinary and end up white after styling. The zero
+must bypass styling and contribute black. Each channel of the final
+pixel is therefore
+
+```text
+round(255 × (0 + 1 + 1 + 1) / 4) = 191
+```
+
+Dropping the zero and averaging the remaining samples would give 255.
+Painting the zero white would make the same mistake. The zero keeps its
+quarter of the pixel even though it cannot be used for
+[contour interpolation](contours.md#a-circle-between-four-samples).
+A point evaluated only to probe the geometry contributes no colour
+weight, whatever its classification.
 
 ### Preserve finite hues at both ends of the range
 
@@ -226,9 +294,9 @@ zero would erase the hue of such a small output.
 
 Both pairs have finite, nonzero components. Checking the components
 directly avoids the underflow and overflow in the last column.
-The current angle calculation also gives `[255, 191, 0]` for `(∞, ∞)`.
-Once infinite outputs become white, this test will catch an accidental
-reclassification of the largest finite pair.
+The largest finite pair stays at `[255, 191, 0]`, while `(∞, ∞)` is
+white. The test catches an accidental reclassification of either
+finite pair.
 
 ### Why the precision of the angle matters
 
@@ -281,3 +349,166 @@ half a pixel. Their red channels are 0.5 and 1 on a scale from 0 to 1.
 These are two separate precision decisions. Keeping the existing hue
 calculation preserves ordinary colours. Retaining the resulting RGB
 fractions until the pixel is complete avoids a second rounding error.
+
+## What should a floating-point colour represent?
+
+Continue with the two samples above. Imagine a function that accepts
+three numbers and rounds each one to an RGB8 byte. Which of these rows
+would be valid inputs?
+
+| Quantity | Red | Green | Blue |
+| --- | ---: | ---: | ---: |
+| Colour of `i` | 0.5 | 1 | 0 |
+| Colour of `1` | 1 | 0 | 0 |
+| Sum of both colours | 1.5 | 1 | 0 |
+| Equal-area average | 0.75 | 0.5 | 0 |
+
+The sum is useful arithmetic, but its red channel exceeds one. It
+still needs to be divided by the total weight, here two equal units.
+The final average rounds to `[191, 128, 0]`. Clipping the sum to one
+before dividing would lose part of the red contribution.
+
+### An array or a dedicated type?
+
+An array such as `[f64; 3]` fixes the channel count and works well with
+array operations. A type alias such as `type Rgb = [f64; 3]` makes
+function signatures easier to read. Rust still accepts the sum anywhere
+it accepts the average because both are arrays of the same type.
+
+Phase uses a private struct in
+[`colour.rs`](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/colour.rs)
+to distinguish a colour from those intermediate totals.
+
+```rust,ignore
+#[derive(Clone, Copy, Debug)]
+struct Rgb {
+    red: f64,
+    green: f64,
+    blue: f64,
+}
+```
+
+Here `Rgb` means **three finite channel fractions, each in the
+inclusive range [0, 1]**. A function accepting `Rgb` rejects an
+unrelated array at compile time. Naming the fields also makes it clear
+which channel changes in each hue sector.
+
+The field types alone cannot enforce that range. An `f64` can still
+hold 1.5 or NaN. Private fields let the colour module control which
+operations can construct an `Rgb`. The constructor `Rgb::new` checks each
+channel with a debug assertion. For example, the check on red is
+`debug_assert!((0.0..=1.0).contains(&red))`. Both endpoints pass.
+NaN fails the comparison, and either infinity lies outside the range.
+In a normal release build these checks are disabled. The calculation
+itself must produce valid fractions.
+
+For example, an opacity in [0, 1] can mix two valid colours using
+`(1 − opacity) × base + opacity × stroke`. Each resulting channel lies
+between the inputs in exact arithmetic. Addition has a different
+contract. The sum in the table explains why `Rgb` has no general
+addition operator. The proposed enhanced renderer will need to keep
+running totals and their weights separate until it computes the average.
+
+### Follow `i` through the implementation
+
+The public function connects classification, colour and rounding.
+
+```rust,ignore
+pub fn phase_color(value: Complex<f64>) -> [u8; 3] {
+    SampleValue::classify(value).colour().to_rgb8()
+}
+```
+
+For `i`, the classifier returns `Ordinary` and `Rgb::from_phase`
+calculates an angle of 90°. Each HSV sector spans 60°, so the point
+lies halfway through sector 1, between yellow and green. The code
+uses the same calculation for all six sectors.
+
+```rust,ignore
+let sector = hue / 60.0;
+let position = sector - 2.0 * (sector * 0.5).floor();
+let channel = f64::from(1.0 - (position - 1.0).abs());
+```
+
+Subtracting whole pairs of sectors leaves a position between zero and
+two. The varying channel rises from zero to one in the first sector
+of each pair, then falls back to zero in the second. For `i`, the
+position is 1.5 and the channel is 0.5. The arithmetic inside
+`f64::from` still uses `f32`, preserving the hue precision above.
+
+The integer part of `sector` selects which channel varies. Sector 1
+gives `Rgb::new(0.5, 1.0, 0.0)`. There is one extra match case at the
+wrap. Adding 360° to a very small negative angle can round to exactly
+360° in `f32`. Sector 6 then yields the same red as sector 0.
+
+The test `phase_keeps_fractional_channels_until_rgb8_conversion`
+checks these three fractions directly. Rounding red to 128 and then
+dividing by 255 would give approximately 0.502. That error would
+disappear in a test looking only at the final bytes.
+
+```rust,ignore
+fn to_rgb8(self) -> [u8; 3] {
+    [self.red, self.green, self.blue].map(|channel| (channel * 255.0).round() as u8)
+}
+```
+
+The array fixes the order of the three channels. Its `map` scales and
+rounds each one, producing `[128, 255, 0]` for `i`. The struct carries
+24 bytes of channel data and implements `Copy`, so the method can take
+the colour by value. Neither step needs a heap allocation. The
+[full and regional renderers](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/src/rendering/portrait.rs)
+still store three bytes per output pixel.
+
+For ordinary portraits the conversion follows the hue calculation
+immediately. The proposed enhanced path would shade and average samples
+before calling `to_rgb8`. It will also need to decide which samples may
+be styled. A sampled zero and a black stroke can both have RGB
+`(0, 0, 0)`. Their channels alone cannot tell the renderer which one
+must bypass styling. That decision belongs with sample classification.
+
+### Which work could a crate take over?
+
+The ordinary renderer needs a full-saturation hue and one conversion
+to bytes. Phase keeps these operations local. A wider range of colour
+conversions or mixing operations could justify revisiting a library
+behind the same private type.
+
+[Typst 0.15.1](https://github.com/typst/typst/blob/v0.15.1/crates/typst-library/src/visualize/color.rs#L1810-L1820)
+uses `palette` for the conversion from HSV to sRGB. Its HSV and RGB
+components use `f32`. A candidate for Phase would use that conversion
+for finite, nonzero samples, then widen the resulting fractions to
+`f64`. A private `struct Rgb(palette::Srgb<f64>)` could keep the same
+boundary as the three-field version while reusing the library's
+[colour mixing](https://docs.rs/palette/0.7.7/palette/trait.Mix.html).
+Keeping the channels in the same encoding matters. Converting to
+linear light before mixing changes the arithmetic in the table above.
+
+Two smaller alternatives solve different parts of the problem.
+[`rgb::Rgb`](https://docs.rs/rgb/latest/rgb/struct.Rgb.html) supplies
+named channels. [`strict_num::NormalizedF64`](https://docs.rs/strict-num/latest/strict_num/struct.NormalizedF64.html)
+offers a checked constructor for a single channel in [0, 1]. It can
+reject invalid values even inside the colour module. Neither choice
+supplies the HSV conversion used by Typst.
+
+### A rounding difference that a colour library can hide
+
+Suppose a stroke with RGB8 colour `[1, 0, 0]` covers half a black pixel
+at full opacity. Its red fraction is `1 / 255`. After mixing, the
+fraction is `0.5 / 255`, exactly half a byte step above black.
+
+| Conversion | At 0.5 | At 127.5 |
+| --- | ---: | ---: |
+| Phase's `round()` on nonnegative channels | 1 | 128 |
+| [Palette 0.7.7's conversion to bytes](https://docs.rs/palette/0.7.7/src/palette/stimulus.rs.html#161-177) | 0 | 128 |
+
+At a tie, Palette chooses the even neighbour. The 90° hue example
+above cannot distinguish the rules because both give 128. The test
+`rgb8_conversion_rounds_half_steps_up_in_channel_order` gives
+`to_rgb8` the fractions `(0.5 / 255, 0.5, 0.75)` and expects
+`[1, 128, 191]`. The first channel distinguishes the rounding rules.
+Three distinct results also expose any change in channel order.
+
+If a library becomes useful, compare these colours byte for byte on
+native and WASM targets, check the size of the release plugin and
+measure the rendering cost. The Typst host and the plugin are separate
+builds.

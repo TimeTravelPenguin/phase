@@ -346,6 +346,84 @@ function. Compiling a Typst document against the built WASM plugin also
 exercises Typst's CBOR encoder and the exported function across the
 plugin boundary. The same two tables predict the bytes for both checks.
 
+### Compare plugins across a sampling change
+
+When a refactor preserves all outputs, the existing
+[`benchmarks/compare.typ`](https://github.com/TimeTravelPenguin/phase/blob/main/benchmarks/compare.typ)
+checks that two builds return identical bytes for `eval`, `eval_points`
+and `phase_rgb`. Giving the three fixed colours names is one such
+refactor. Moving portrait samples to pixel centres changes the expected
+image, so that comparison would reject a correct migration.
+
+Consider the 3 × 2 Cartesian example above. Both plugins receive the
+same CBOR arguments for `f(z) = z` on [−1, 1]². The first value depends
+on which export we call.
+
+| First result | Before migration | After migration |
+| --- | --- | --- |
+| `eval` starts at the lower left | −1 − i | −1 − i |
+| `phase_rgb` starts at the upper left | −1 + i → `[0, 255, 64]` | −⅔ + ½i → `[0, 255, 98]` |
+
+For `eval`, compare the entire CBOR response byte for byte. For
+`phase_rgb`, check all 18 bytes from each plugin against the expected
+colours for its sampling rule. Checking the old colours catches a
+mistake such as loading the new plugin twice. Checking the new colours
+catches a flipped row even though that image also differs from the old one.
+
+### Run the assertions in Typst
+
+The [Cartesian test](https://github.com/TimeTravelPenguin/phase/blob/main/tests/portrait/cartesian/test.typ)
+uses Tytanic's [compile-only mode](https://typst-community.github.io/tytanic/reference/tests/unit.html).
+From the repository root, run the whole suite with `just test-typst`.
+To run only the Cartesian test, pass its name to the same recipe.
+
+```sh
+just test-typst portrait/cartesian
+```
+
+The [recipe](https://github.com/TimeTravelPenguin/phase/blob/main/justfile)
+runs `cargo build-wasm --locked` first. If the build fails, the recipe
+stops before Tytanic can test an older copy of the plugin. On success,
+it runs `tt --root . run` with any arguments you supplied. Tytanic takes
+the test name from the directory between `tests/` and `test.typ`.
+Setting the repository as Typst's root lets the test load
+`/target/wasm32-unknown-unknown/release/phase.wasm`.
+
+```typ
+#let domain = (real: (-1, 1), imag: (-1, 1))
+#let args = ("z", "z", domain, (3, 2)).map(cbor.encode)
+#let actual = phase.phase_rgb(..args)
+```
+
+The first `"z"` is the expression and the second names its parameter.
+Mapping `cbor.encode` over the tuple encodes each of the four inputs
+separately. The spread operator `..` passes them as four arguments to
+the plugin. Encoding the entire tuple in one call would produce a
+single argument.
+
+The result is already a sequence of RGB8 bytes. The test writes the
+[six predicted colours](#locate-the-changed-channel-in-a-3--2-image)
+as two rows of triples, then checks the whole sequence in one assertion.
+
+```typ
+#assert.eq(array(actual), expected.flatten())
+```
+
+`flatten()` visits the top row first and keeps the channels in RGB order.
+Converting the returned bytes to an array makes a failure readable.
+With the endpoint plugin the first three numbers are `0, 255, 64` and
+the test expects `0, 255, 98`. Comparing two byte buffers directly would
+display `bytes(18)` on both sides. The assertion also catches a missing
+channel, an extra pixel or a reversed row before any image scaling.
+
+This test needs only the current build. The proposed migration test
+would also load the saved endpoint plugin, check its original colours
+and compare both `eval` responses. Tytanic's
+[skip annotation](https://typst-community.github.io/tytanic/reference/tests/annotations.html)
+would let us run that check explicitly when both builds are available.
+A visual reference could answer a separate question, such as whether
+a contour lines up with the axes on the finished page.
+
 ## Render a row when the full image cannot fit
 
 The [tall-image test](https://github.com/TimeTravelPenguin/phase/blob/main/crates/core/tests/regions.rs)
@@ -426,9 +504,9 @@ matched the reference.
 Consider a single pixel over [−1, 1] × [−2, 2] with `f(z) = z`. Calling
 `evaluate_expression` and reversing the numerical rows would leave the
 single sample at −1 − 2i, giving `[15, 0, 255]`. The pixel centre is 0.
-Its argument is undefined and the current colour function maps this
-particular zero to `[255, 0, 0]`. The disagreement starts at the choice
-of input point.
+The [sample classifier](evaluation.md#why-the-order-of-the-checks-matters)
+maps every signed representation of zero to black, `[0, 0, 0]`. The
+disagreement starts at the choice of input point.
 
 ### Calculate the reference points
 

@@ -8,7 +8,7 @@ use crate::{
     sampling::{Grid, GridDomain, PixelGrid},
 };
 
-/// Render a full-saturation, full-value HSV phase portrait as packed RGB8.
+/// Render a phase portrait as packed RGB8 using [`phase_color`] for each output.
 ///
 /// The domain bounds describe the outer edges of the image. Sample each pixel
 /// at its centre, left to right and from the highest imaginary coordinate or

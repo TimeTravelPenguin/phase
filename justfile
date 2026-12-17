@@ -9,6 +9,12 @@ backlog:
 compile-wasm:
   cargo build-wasm
 
+# Build the plugin and run all Tytanic tests or the named tests.
+[positional-arguments]
+test-typst *args:
+  cargo build-wasm --locked
+  tt --root . run "$@"
+
 bench *args:
   cargo build-wasm --locked
   python3 benchmarks/run.py {{args}}

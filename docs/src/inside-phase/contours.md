@@ -35,9 +35,19 @@ between neighbouring centres has no evidence of this circle.
 
 This gives two distinct jobs to a future renderer. A colour sample
 contributes to the pixel's colour. A geometry probe can help find a
-crossing without giving that location extra colour weight. Adding the
-origin as a probe solves this particular example. A small loop translated
-away from the origin can still escape a fixed set of probes.
+crossing without giving that location extra colour weight.
+
+At the origin the identity function gives
+[`SampleValue::Zero`](evaluation.md#keep-the-classification-until-the-renderer-knows-how-to-use-it).
+The proposed contour algorithm would refine the cell and exclude that
+exceptional value from interpolation. What can it use instead?
+
+Probe the midpoint between the origin and the centre at (0.5, 0.5).
+At (0.25, 0.25) the modulus is approximately 0.3536, below 0.5.
+At (0.5, 0.5) it is approximately 0.7071, above 0.5. Both outputs are
+finite and nonzero. For the continuous identity function these two
+ordinary samples bracket a crossing. A small loop translated away from
+the origin can still escape a fixed set of probes.
 
 ## Why rings get close together
 
