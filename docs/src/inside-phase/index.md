@@ -39,6 +39,8 @@ point through three decisions.
    The [publication guide](typst.md#sizing-a-portrait-for-publication)
    connects print dimensions to pixel counts and links to the publishers'
    figure guidelines.
+8. [Combining contours in Typst](typst-contours.md) shows how two
+   selections describe the rays and rings of the identity function.
 
 ## Which path does a call take?
 
@@ -48,7 +50,7 @@ cell centres in image order. On the five-column strip in the next chapter,
 Typst's `eval` samples 2i in the middle and `phase_rgb` samples 3i.
 Both use the same bounds and resolution.
 
-The contour chapter explores a proposed extension to these ordinary
+The contour chapters explore a proposed extension to these ordinary
 portraits.
 
 [Start with a five-pixel row →](sampling.md)

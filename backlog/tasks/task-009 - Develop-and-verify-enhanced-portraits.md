@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-12T06:38:37Z'
-updated_date: '2026-12-17T13:54:32Z'
+updated_date: '2026-12-17T14:00:44Z'
 labels:
   - rendering
   - level-sets
@@ -136,4 +136,6 @@ Question 9/10 clarification. Keep Typst validation to arguments and its own calc
 Typst API review, Question 10/10 for ordinary portraits pending. Should parameter default to "z" with a named override as in the CLI (A), or be required by name on every portrait (B)? The existing plugin returned identical 27-byte results for z^2 + 1 and w^2 + 1 with matching names on a 3 × 3 square, with a black, red, black middle column. A mismatch left w undefined. The constant 1 returned red with either name. Verified the proposed default and override using isolated Typst argument binding. Updated Inside Phase. The book built and 212 links and anchors passed. No helper implemented. Combined and highlighted portraits and the remaining Typst controls still need review before step 3.1.
 
 Typst API review, Question 10/10 for ordinary portraits agreed A. Default parameter to "z" in the Typst portrait helper and accept parameter: "w" as an explicit override. Always forward the parameter separately to the plugin. Updated Inside Phase and the active design. In an isolated Typst binding, the default, explicit z and renamed w gave the same 27 bytes through the current plugin. The constant 1 worked with both names. An omitted w override and w^2 + z both reported an unbound w. Strict OpenSpec validation, the book build and 212 links and anchors passed. The ordinary portrait review is complete. Pause before reviewing combined and highlighted portraits and remaining enhanced controls. No helper implemented or work on step 3.1 started.
+
+Enhanced Typst API review, Question 1/8 pending. Keep the single portrait function and the reusable default-contours() pair from TASK-007. Should the contours argument accept only arrays (A), or also accept auto as shorthand for that pair (B)? Omitting contours or supplying () stays ordinary. Added [Combining contours in Typst](../../docs/src/inside-phase/typst-contours.md) to Inside Phase with the reference illustration and the derivation of the 30° phase step and exp(π/6) modulus ratio. Isolated Typst checks verified the angles, example radii, argument distinction and ordered CBOR round trip. The book built and 223 links and in-page targets passed. No enhanced helper or renderer implemented. Review crowding and fading separately.
 <!-- SECTION:NOTES:END -->

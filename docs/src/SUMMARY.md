@@ -10,3 +10,4 @@
   - [Testing the sampling rules](inside-phase/testing.md)
   - [What contours reveal](inside-phase/contours.md)
   - [An ordinary portrait in Typst](inside-phase/typst.md)
+  - [Combining contours in Typst](inside-phase/typst-contours.md)
