@@ -42,14 +42,14 @@ let pixels = portrait.render_rgb(&mut evaluator)?;
 portrait.render_region(&mut evaluator, rows, &mut destination)?;
 ```
 
-- `PortraitOptions` holds ordered typed selections, per-family fading switches and a resolved sampling budget. Provide ordinary, combined and individual selection constructors with reusable `ContourStyle`. Direct callers can compose typed phase and modulus variants without serialisation. A separate `PortraitOptionsError` covers invalid configuration at construction, including the selection index, field and value. Keep existing render and stream error types for validated rendering.
+- `PortraitOptions` holds ordered typed selections and a resolved sampling budget. Provide ordinary, combined and individual selection constructors with reusable `ContourStyle`. Direct callers can compose typed phase and modulus variants without serialisation. A separate `PortraitOptionsError` covers invalid configuration at construction, including the selection index, field and value. Keep existing render and stream error types for validated rendering.
 - `PreparedPortrait` owns the copyable grid and immutable compiled settings. Methods delegate to a single region engine. Full output reserves checked RGB space once. Add `execution::stream_portrait` taking a prepared portrait in place of the grid on native targets. Keep `render_phase_rgb`, `render_phase_region`, the evaluation re-export and `stream_phase_rgb` as ordinary entry points through the same engine. This avoids a mandatory argument for every current caller.
 - Keep a strict versioned input representation separate from the validated Rust types. Reuse Serde for the data shape and conversions in core. Each adapter chooses its default preset and passes it explicitly to the same resolver. No checks of platform, thread count, zoom or detected speed in the renderer select quality. Allow read-only access to resolved selections and settings so TASK-010 can later record actual defaults.
 - Validate the whole request before evaluating anything or touching output. Reject malformed shapes, unknown or duplicate keys, wrong versions, invalid combinations, non-finite fields and out-of-range styles. Return an indexed diagnostic such as `contours[1].levels[0] must be positive, got 0`. Check limits on dimensions, bytes and reservations with fallible arithmetic. Region validation checks only the requested range and buffer. Empty valid ranges do no work.
 
 ### 3. Define a common input for the adapters
 
-For review, this version 1 map represents 12 rays, powers of two and a highlighted unit circle. JSON is the CLI spelling. WASM receives the corresponding CBOR map.
+For review, this version 1 map represents 12 rays, powers of two and a red unit circle. The deferred CLI example uses JSON. WASM receives the corresponding CBOR map.
 
 ```json
 {
@@ -58,8 +58,9 @@ For review, this version 1 map represents 12 rays, powers of two and a highlight
   "contours": [
     {"family": "phase", "count": 12},
     {"family": "modulus", "ratio": 2},
-    {"family": "modulus", "levels": [1], "highlight": true,
-     "style": {"colour": [20, 20, 20], "width": 1.5, "opacity": 1}}
+    {"family": "modulus", "levels": [1],
+     "style": {"colour": [255, 0, 0], "width": 1.5, "opacity": 1,
+               "priority": 1, "fade": false}}
   ]
 }
 ```
@@ -67,13 +68,18 @@ For review, this version 1 map represents 12 rays, powers of two and a highlight
 | Field | Proposed meaning |
 | --- | --- |
 | `version`, `contours` | Required integer 1 and ordered array. Empty array selects ordinary rendering. |
-| `quality`, `fade_phase`, `fade_modulus` | Optional `standard` or `preview`, plus independent booleans defaulting to true. |
+| `quality` | Optional `standard` or `preview`. |
 | `family: phase` | Either positive `count` with optional `offset` or `levels`. Defaults to count 12, offset 0. Optional two-element `bounds`. All wire angles use radians. Optional `band_angle` in `(0, 2π]` for explicit levels. |
 | `family: modulus` | Choose `ratio` with optional `reference`, `step`, or `levels`. Default to geometric spacing. Optional pair of inclusive positive `bounds`. Explicit lists accept one of `band_ratio` or `band_step` to set shading independently of level selection. |
-| `highlight` | Boolean, false by default. True prioritises this selection and exempts it from fading. Default highlighted stroke uses 1.5 times normal width and full opacity. |
 | `style` | Optional `line` and `shading` booleans, both true by default. `colour` is a stroke RGB8 triple, default black. `width` is a finite positive multiplier of reference width. `opacity` and `depth` are stroke opacity and shading depth in [0, 1]. |
+| `style.priority` | Signed integer, default 0. Higher values win shared levels and overlapping strokes. A guide at −1 yields to an ordinary style. A style at 1 takes precedence over both. Priority leaves width, colour, opacity and fading unchanged. |
+| `style.fade` | Optional boolean, default false. True lets crowding reduce the stroke opacity and shading depth of levels using this style. |
 
-Numeric fields accept integers or floats where real values are needed. Require exact integers for version, count and channels. Preserve omission separately from an empty list. A disabled line leaves shading available. A disabled band still leaves its level in the set used to limit earlier bands. If both effects are off for every selection, use ordinary sampling. Reject an offset with explicit levels and a reference with step or explicit levels. Non-default fields must belong to the selected family.
+Configure fading exclusively through `ContourStyle`. Resolve omission to false when preparing the style. The same style keeps its setting wherever an author reuses it. At a shared level the winning style supplies the setting. Find neighbouring levels across all selections of the same family, including those whose styles disable fading. See [how two styles share one family](../../../docs/src/inside-phase/typst-contours.md#two-styles-in-one-family).
+
+The default visibility multiplier is 1, preserving the configured stroke opacity and band depth even when levels crowd together. Enabling fading can keep dense lines from merging into a solid patch. A level alone in its family has no neighbour to crowd it. Revisit the style default and transition thresholds with the working renderer. Compare identical views near zeros and poles with shading held fixed.
+
+Numeric fields accept integers or floats where real values are needed. Require exact integers for version, count, priority and channels. Compare signed priorities directly to avoid overflow when two values are far apart. Preserve omission separately from an empty list. A disabled line leaves shading available. A disabled band still leaves its level in the set used to limit earlier bands. If both effects are off for every selection, use ordinary sampling. Reject an offset with explicit levels and a reference with step or explicit levels. Non-default fields must belong to the selected family.
 
 **Native CLI.** Extend the existing Clap `Render` arguments in [render.rs](../../../crates/cli/src/render.rs). Keep expression, parameter, resolution, Cartesian and polar defaults, `--angle` in radians, output, licence handling, `--threads` and `--force` unchanged. Map these forms to the same input model.
 
@@ -82,7 +88,7 @@ phase-cli render 'z' -o ordinary.png
 phase-cli render 'z' --enhanced --quality preview -o preview.png
 phase-cli render 'z' --phase-level 350deg --phase-level 10deg -o wrap.png
 phase-cli render 'z' --phase-count 12 --modulus-ratio 2 -o powers.png
-phase-cli render 'z' --portrait-options '{"version":1,"contours":[{"family":"phase"},{"family":"modulus","ratio":2},{"family":"modulus","levels":[1],"highlight":true}]}' -o unit.png
+phase-cli render 'z' --portrait-options '{"version":1,"contours":[{"family":"phase","count":12},{"family":"modulus","ratio":2},{"family":"modulus","levels":[1],"style":{"colour":[255,0,0],"width":1.5,"opacity":1,"priority":1,"fade":false}}]}' -o unit.png
 ```
 
 Support `--phase-offset`, `--phase-bounds START END`, `--modulus-reference`, `--modulus-step`, repeated `--modulus-level` and `--modulus-bounds MIN MAX`. Family flags request only those families, phase before modulus. Use `--phase-level=-10deg` for a negative value and test negative pairs. Convert `deg`, `rad` and bare radians before filtering. Reject conflicting selectors. `--enhanced` accepts `--quality` alone among portrait flags. `--portrait-options` supplies all portrait settings and excludes all other portrait flags. It reads one value, with no path lookup. A single JSON value provides immediate parity without defining a project file grammar. Document shell quoting and the host argument length limit.
@@ -107,16 +113,25 @@ The helper chooses the ordinary or configurable call, supplies quality, encodes 
 
 ```typst
 #let domain = cartesian(real: (-2, 2), imag: (-1, 1))
-#let emphasis = contour-style(width: 1.5, opacity: 1.0)
+#let emphasis = contour-style(
+  colour: rgb("#ff0000"),
+  width: 1.5,
+  opacity: 1.0,
+  priority: 1,
+  fade: false,
+)
+
 #let selections = (
   phase-contours(count: 12),
   modulus-contours(ratio: 2),
-  modulus-contours(levels: (1,), highlight: true, style: emphasis),
+  modulus-contours(levels: (1,), style: emphasis),
 )
 #portrait("z", domain, resolution: (1200, auto), contours: selections)
 ```
 
-Also expose `default-contours()` as the two default constructors in order. Supply runnable imports, domain and plugin path in the example. Include equivalent calls in the documentation.
+Omitting `contours` or passing `contours: ()` requests an ordinary portrait. Accept `contours: auto` as shorthand for `contours: default-contours()`. Resolve it in Typst before encoding so the plugin receives the same ordered array, `(phase-contours(), modulus-contours())`, in either case. Keep the constructor available for [styling the unit contour](../../../docs/src/inside-phase/typst-contours.md#highlighting-the-unit-contour). Supply runnable imports, domain and plugin path in the example. Include equivalent calls in the documentation.
+
+Require an array for `levels` in both Typst constructors. A scalar such as `levels: 3` could be read as a count. For phase, suggest `count: 3` for three directions or `levels: (3deg,)` for one direction at 3°. For modulus, suggest `levels: (3,)` for one value. Reject scalar angles too. Preserve the [distinction between an empty array and omitted selectors](../../../docs/src/inside-phase/typst-contours.md#a-count-or-a-list-of-values).
 
 ### 4. Resolve levels and bands without expanding an infinite family
 
@@ -124,11 +139,11 @@ Normalise finite angles modulo a turn after checking the original bound span. Tr
 
 Keep sorted explicit values and compact regular descriptors. Find predecessors and successors by binary search for lists, angular index for rays, log ratios for geometric powers and division for arithmetic multiples. Clamp indices to the permitted bounds and verify neighbouring candidates against their actual values. Use scaled norms and log differences to handle tiny and large finite components. Use `ln_1p` near ratio 1. Avoid computing an overflowing `c × ratio` when comparing a band in log space.
 
-Merge equivalent directions including the wrap and coincident modulus values across selections. Compare normalized directions with a small turn-relative rounding allowance and positive magnitudes with a local representable-value tolerance. Start with eight floating-point spacings, test near distinct values and prevent transitive chains by comparing to one fixed representative. Preserve distinct explicitly supplied nearby moduli. Keep style priority separate from the nominal spacing. Use the last matching generated family's spacing for a coincident explicit highlight unless it specifies a band override. Otherwise use the winning selection's spacing. This lets a highlighted unit contour sit in powers of two without changing the interval to the next ring.
+Merge equivalent directions including the wrap and coincident modulus values across selections. Compare normalized directions with a small turn-relative rounding allowance and positive magnitudes with a local representable-value tolerance. Start with eight floating-point spacings, test near distinct values and prevent transitive chains by comparing to one fixed representative. Preserve distinct explicitly supplied nearby moduli. For a shared level, use the style with the highest priority, breaking ties by later declaration. Keep nominal spacing separate. When an explicit level wins and coincides with a generated level, retain the last matching generator's spacing unless the explicit selection overrides its band. Otherwise use the winning selection's spacing. Restyling the unit contour in powers of two keeps its band from 1 to 2.
 
 At each finite nonzero sample find the preceding selected level and next distinct member of **the whole family**. Use cyclic neighbours only for phase. Measure the forward distance from the preceding level in radians, log modulus or modulus. Divide by the smaller of its nominal span and the distance to the next selection in those units. The band is half-open. At its start progress is zero, at or beyond its end the factor is one. No lower modulus neighbour means no shading. For example a unit contour at ratio 2 shades towards 2 even when the upper filter is 1.
 
-Never loop from a vanishing modulus through all powers. Split an ambiguous cell before enumerating many crossings. At the depth limit test the nearest bracketing levels per descriptor at each probe, always considering explicit highlights separately. Collapse indistinguishable generated neighbours at floating-point precision and bound index correction steps. Retain full-contrast shading at sampled points when fading is disabled. Document that unresolved subpixel curves can still be missed. Cost scales with the number of requested selections, with logarithmic searches in explicit lists.
+Never loop from a vanishing modulus through all powers. Split an ambiguous cell before enumerating many crossings. At the depth limit test the nearest bracketing levels per descriptor at each probe, including explicit selections even when a generated family is dense. Resolve priority only among verified strokes. A high priority cannot restore an unresolved crossing. Collapse indistinguishable generated neighbours at floating-point precision and bound index correction steps. Retain full-contrast shading at sampled points when fading is disabled. Document that unresolved subpixel curves can still be missed. Cost scales with the number of requested selections, with logarithmic searches in explicit lists.
 
 ### 5. Locate contours in displayed pixel coordinates
 
@@ -152,18 +167,22 @@ For each source pixel, retain a small cache of corners, edge midpoints and centr
 
 ### 6. Compose one pixel
 
-Use the [reference illustration](../../../backlog/docs/assets/contours-12.webp) as the starting appearance. Its 0.007 input-unit half-width on a square of side 4 suggests a default full width of `0.0035 × min(width, height)` pixels, or 2.24 px at 640². Hold the pixel width fixed under zoom. Reject an unrepresentable scaled width before computing row indices. Compute coverage with a linear transition over one colour sample's width around the stroke boundary, integrating both edges for thinner lines. Take the maximum coverage of repeated pieces of one stroke. Across overlapping strokes prioritise highlights, then greater coverage, then later declaration. Apply the winning stroke once. Check that translucent lines stay equally dark at crossings.
+Use the [reference illustration](../../../backlog/docs/assets/contours-12.webp) as the starting appearance. Its 0.007 input-unit half-width on a square of side 4 suggests a default full width of `0.0035 × min(width, height)` pixels, or 2.24 px at 640². Hold the pixel width fixed under zoom. Reject an unrepresentable scaled width before computing row indices. Compute coverage with a linear transition over one colour sample's width around the stroke boundary, integrating both edges for thinner lines. Take the maximum coverage of repeated pieces of one stroke.
 
-Estimate local spacing as the nearest distinct same-family level difference divided by the magnitude of the local change per displayed pixel, using circular differences for phase and the corresponding band coordinates for modulus. Use the closest of the two sides. A single selected level has no crowding neighbour. Use measured segment distances where a local gradient degenerates. Fade ordinary strokes and ramp depths together using a smooth cubic transition from invisible to full strength over `[2, 4] × min(width, height) / 128` pixels. Highlights and full-contrast settings use strength 1. Revisit these provisional thresholds at print size.
+Estimate local spacing as the nearest distinct same-family level difference divided by the magnitude of the local change per displayed pixel, using circular differences for phase and the corresponding band coordinates for modulus. Use the closest of the two sides. A single selected level has no crowding neighbour. Use measured segment distances where a local gradient degenerates. Where fading is enabled, scale stroke opacity and ramp depth together using a smooth cubic transition from invisible to full strength over `[2, 4] × min(width, height) / 128` pixels. Call this multiplier `visibility`. With fading disabled it is 1, so coverage, opacity and depth still apply. Priority never sets visibility. Revisit these provisional thresholds at print size.
 
 ```text
-band factor = 1 − fade × depth × (1 − progress)
+band factor = 1 − visibility × depth × (1 − progress)
 tile        = phase factor × modulus factor
-alpha       = coverage × fade × opacity
+alpha       = coverage × visibility × opacity
 sample RGB  = (1 − alpha) × tile × hue RGB + alpha × stroke RGB
 ```
 
-Use depth 0.20 for phase and 0.25 for modulus, opacity 0.71 for ordinary strokes, and factor 1 outside a band. Exceptional colour samples bypass all styling. Average in floating RGB as in the illustration. Quantise once. Check full resolution and fixed physical display size separately.
+For each colour sample, exclude distinct strokes with zero effective alpha before comparing priority, coverage and declaration order. Use the floating-point product above without an epsilon or RGB8 rounding. Even a faint positive contribution competes. Apply the winner once. If none qualify, keep the shaded phase colour. This step leaves the earlier choice of style for a shared level and the separate band calculation intact. Check that translucent lines stay equally dark at crossings.
+
+During visual review, [inspect the transition to zero](../../../docs/src/inside-phase/typst-contours.md#when-a-stroke-becomes-transparent) where a higher-priority ring crosses a guide. Compare a faint positive alpha with exactly zero, once by changing opacity and once through crowding. Look for an abrupt change in the guide as it becomes visible through the intersection.
+
+Use depth 0.20 for phase and 0.25 for modulus, default stroke opacity 0.71, and factor 1 outside a band. Exceptional colour samples bypass all styling. Average in floating RGB as in the illustration. Quantise once. Check full resolution and fixed physical display size separately.
 
 ### 7. Stream rows with sufficient overlap
 
@@ -194,7 +213,7 @@ Use independent coordinate and distance calculations, with fixed edge cases alon
 | Identity and reference rational map | Recreate the [two panels](../../../backlog/docs/assets/contours-12.webp) at 640² on `[-2, 2]²`. Inspect equal emphasis, 12 directions and powers of `exp(π/6)`. Locate the 180° crossing at `1 − √3` with four arms and single opacity. Repeat with nine rays to exclude it. |
 | Ray, circle and bands | Check positive half-ray, `z²`, constant and absent levels, 350° alone and with 10°, power bounds, isolated unit level on `z` and `1/conj(z)`, ratios 1.25, `exp(π/6)` and `e`, levels 1, 1.2 and 2, and arithmetic versus log midpoint. Verify exact ramp factors independently of strokes. |
 | Sampling limits | Compare centre, uniform, preview and standard against dense and analytic references. Include a tiny translated loop between probes, tangency, steep crossing, unresolved jump, cut, zero, pole, signed zero, subnormal, NaN and mixed components. Inspect false lines and missed features explicitly. |
-| Visibility | Compare `z^6` and `1/z^6` at 128² with 1, 4 and 64 colour samples per pixel. Inspect each family alone, both fade switches, coloured styles, a unit highlight and coincident intersections. Compare 500², 1000² and 2000² at one print size and fixed 1000² zoom from `[-4, 4]²` to `[-2, 2]²`. Measure stroke width and check that the isolated band grows from about 86 to 172 px. |
+| Visibility | Compare `z^6` and `1/z^6` at 128² with 1, 4 and 64 colour samples per pixel. Inspect each family alone, mixed styles within one family, a style reused across families and coincident intersections. Test the unit contour with raised priority alone, fading enabled alone and both together. Compare 500², 1000² and 2000² at one print size and fixed 1000² zoom from `[-4, 4]²` to `[-2, 2]²`. Measure stroke width and check that the isolated band grows from about 86 to 172 px. |
 | Joins and polar domains | Compare 600 × 144 at rows 71/72, shifted joins, widths crossing evaluator batches, thick strokes, 360°, 450°, 720°, a partial turn, centre-of-origin and single-row fixtures. Require exact same-target bytes between full, region and stream runs, including out-of-order calls and all available worker counts. |
 | Interfaces | Decode PNG against direct native output. Compile real Typst fixtures exercising all four exports, valid and invalid CBOR, strict field validation, conflicting flags, replacement failures and equivalent options. Check identical resolved settings, layout, dimensions, branch topology and exceptional colours. |
 
@@ -203,7 +222,7 @@ For review, target at most 0.5 px displacement on isolated analytic contours and
 **Cost and memory.** Follow the [benchmark guide](../../../benchmarks/README.md). Before modifying source or dependencies, save the revision, lockfile identity, toolchains, hardware, licence mode, ordinary release binaries, plugin, raw outputs and baseline trials. Use a fresh filename for every baseline. Keep historical results separate. Establish a second reference after the approved pixel migration. Use that reference for lossless optimisation comparisons. Require equivalent outputs first. Report intentional sampling changes and different quality presets as separate cost and accuracy measurements.
 
 - Use the existing native compile, grid and RGB stages for rational, polynomial, transcendental and conditional cases. Add prepared enhanced RGB, count actual scalar points, padded lanes, subdivisions and repeated overlap work separately. Time full release CLI PNG processes with one thread and an available higher limit, recording the actual worker count.
-- Time fresh **complete Typst compiles** for matched ordinary, combined and highlighted fixtures, plus numerical controls. Cover Cartesian and polar 600², a larger 2048² render where supported, and native 4096² streaming. Vary height at fixed width and resolved stroke width. Record peak process RSS, maximum live rows and scratch bytes per worker, WASM high-water memory where observable, plugin bytes and any allocation failures. Distinguish process RSS from plugin memory.
+- Time fresh **complete Typst compiles** for matched ordinary, combined and styled unit-contour fixtures, plus numerical controls. Cover Cartesian and polar 600², a larger 2048² render where supported, and native 4096² streaming. Vary height at fixed width and resolved stroke width. Record peak process RSS, maximum live rows and scratch bytes per worker, WASM high-water memory where observable, plugin bytes and any allocation failures. Distinguish process RSS from plugin memory.
 - Use one untimed warm-up per workload, interleave variants in a reproducible balanced order and collect 20 trials per main case. Record raw CSV at full precision with run order, dimensions, quality, worker count and timing boundaries. Report mean, median, sample variance, sample standard deviation, p5, p95 and range. For large runs document any smaller sample size. Investigate ordinary regressions and growth with image height. Report unresolved trade-offs and review the default budgets with the visual evidence before release.
 
 ## Risks / Trade-offs

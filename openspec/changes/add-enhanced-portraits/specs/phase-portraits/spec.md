@@ -226,19 +226,47 @@ end or the next distinct selected level in the family, whichever comes first.
 
 ### Requirement: Styles and crossings
 
-Phase SHALL draw a shared level once. An explicit highlight takes priority
-over an ordinary style, then the last declaration wins. Independent phase
-and modulus brightness factors multiply. Crossing strokes SHALL apply a
-single coverage mask, with highlight priority and declaration order
-breaking ties between overlapping strokes. A genuine crossing SHALL retain
-all resolved branches. A region constant on a level SHALL have no interior
-stroke.
+Style `priority` SHALL be a signed integer defaulting to 0. Phase SHALL
+resolve a shared level once by higher priority then later declaration.
+At each sample, only distinct strokes with positive effective alpha
+SHALL compete by higher priority, then greater coverage, then later
+declaration. Apply the winner once. Phase and modulus brightness factors
+multiply. Crossings SHALL retain all resolved branches. A region constant
+on a level SHALL have no interior stroke.
 
-#### Scenario: Shared and highlighted levels
+#### Scenario: A guide below the default
 
-- **WHEN** red modulus levels 1 and 2 precede blue levels 2 and 4
+- **WHEN** a 15° phase ray at priority −1 crosses the unit ring with omitted priority and both strokes have positive effective alpha
+- **THEN** the ring wins the overlap in either declaration order
+- **AND** explicitly setting the ring's priority to 0 gives the same result
+
+#### Scenario: Shared levels
+
+- **WHEN** red modulus levels 1 and 2 precede blue levels 2 and 4 at equal priority
 - **THEN** 1 is red and 2 and 4 are blue
-- **AND** explicitly highlighting 2 in red makes it red in either order
+- **AND** giving the red style higher priority makes 2 red in either order
+
+#### Scenario: Restyling a generated level
+
+- **WHEN** a higher-priority style selects modulus 1 within the powers of two without specifying a band override
+- **THEN** the unit level uses that style once and its geometric band still extends to 2
+
+#### Scenario: Crossing strokes
+
+- **WHEN** a phase ray and a modulus ring both have positive effective alpha at a sample
+- **THEN** the higher priority wins even if its coverage is smaller
+- **AND** at equal priority the greater coverage wins, with later declaration deciding equal coverage
+
+#### Scenario: Completely transparent stroke at a crossing
+
+- **WHEN** a higher-priority ring has zero opacity or has faded completely at a sample on a visible guide ray
+- **THEN** the guide stroke contributes at that sample
+- **AND** any positive product of coverage, visibility and opacity keeps the ring eligible before RGB8 rounding
+
+#### Scenario: No stroke contributes
+
+- **WHEN** every stroke has zero effective alpha at a sample
+- **THEN** the sample retains its phase colour and any applicable band shading
 
 #### Scenario: Saddle and plateau
 
@@ -250,16 +278,44 @@ stroke.
 
 At fixed aspect ratio, doubling both image dimensions SHALL double the
 default stroke width and the local spacing thresholds in pixels. Zoom
-alone SHALL preserve width in pixels. By default lines and ramps fade
-gradually as distinct levels within the same family crowd together.
-Each family SHALL allow full contrast. Highlights SHALL retain their
-contrast. Fading SHALL leave level selection and antialiasing intact.
+alone SHALL preserve width in pixels. Phase SHALL measure crowding
+between distinct levels of the same family across all selections,
+regardless of their style. Fading SHALL leave priority, level selection
+and antialiasing intact.
 
-#### Scenario: Crowded rings with a highlight
+#### Scenario: Adjacent levels with different styles
 
-- **WHEN** closely spaced modulus contours include a highlighted unit level and the phase contours are well separated
-- **THEN** ordinary rings and their shading fade while the highlighted level and phase contours retain contrast
-- **AND** disabling modulus fading restores the ordinary rings at the same locations
+- **WHEN** two nearby rings have separate styles and only one enables fading
+- **THEN** the ring with fading enabled counts the other ring as a neighbour
+- **AND** the other ring retains its configured contrast
+
+### Requirement: Contour style fading
+
+Phase SHALL control fading solely through the `fade` boolean on each
+contour style. It defaults to false. When true, the stroke and directional
+shading gradually lose contrast as levels crowd together. When several
+selections share a level, the winning style SHALL determine its fading.
+
+#### Scenario: Default contrast
+
+- **WHEN** a caller requests both default contour selections
+- **THEN** the result matches setting `fade: false` on both styles with strokes and directional shading enabled
+
+#### Scenario: A shared unit level
+
+- **WHEN** a geometric selection enables fading and a higher-priority unit level omits `fade`
+- **THEN** the unit ring retains its contrast while crowded neighbouring rings and their shading fade
+
+#### Scenario: Reusing a style across families
+
+- **WHEN** crowded rays and a single modulus ring use the same style with `fade: true`
+- **THEN** the rays fade and the ring keeps its contrast because it has no modulus neighbour
+
+#### Scenario: Independent style controls
+
+- **WHEN** a caller increases only the priority of a crowded ring whose style has `fade: true`
+- **THEN** the ring still fades with its neighbours and keeps the same configured width, colour and opacity
+- **AND** setting only `fade: false` on another ring preserves contrast without giving it precedence
 
 ### Requirement: Bounded contour detection
 

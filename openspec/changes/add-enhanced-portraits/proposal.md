@@ -12,8 +12,8 @@ The values 1 and 2 have the same phase colour, yet only 1 lies on the unit modul
 
 ## What Changes
 
-- Let authors add phase rays, modulus contours or both to an ordinary portrait. Offer 12 evenly spaced phases and modulus ratio `exp(π/6)` as a combined preset. Support explicit, bounded and overlapping selections, reusable styles and highlights.
-- Draw strokes and directional shading independently. Preserve crossings, fade crowded levels within each family and allow full contrast. Keep the requested levels fixed across views.
+- Let authors add phase rays, modulus contours or both to an ordinary portrait. Offer 12 evenly spaced phases and modulus ratio `exp(π/6)` as a combined preset. Support explicit, bounded and overlapping selections. Let authors set priority and fading independently in reusable contour styles.
+- Enable strokes and directional shading by default for selected contours. Preserve crossings and keep the requested levels fixed across views. Let authors opt into fading through a contour style. Measure crowding separately for phase and modulus.
 - **BREAKING** Treat image bounds as pixel edges. Sample ordinary images at pixel centres and enhanced images inside the same cells. A single pixel spans the axis and its centre is the midpoint. Numerical grids retain endpoint sampling.
 - **BREAKING** Colour sampled zeros black, infinities white and NaNs grey in both modes. Propose white when the components include both infinity and NaN. These colours describe samples and cannot guarantee a marker at every zero or pole.
 - Preserve ordinary Rust calls, `phase-cli render`, the four-input `phase_rgb` export and both numerical exports. Add configurable rendering in shared Rust, native PNG output and a separate configurable WASM export with worked Typst helpers.

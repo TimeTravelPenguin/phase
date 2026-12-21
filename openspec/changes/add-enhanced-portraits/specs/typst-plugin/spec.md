@@ -25,9 +25,10 @@ continues to use numerical grid coordinates.
 
 `phase_rgb_with` SHALL accept the same four independently CBOR-encoded
 inputs as `phase_rgb` plus a fifth CBOR map with `version: 1`, an ordered
-`contours` array and optional `quality`. It SHALL support the shared
-phase and modulus selections, styles, highlighting and fading, with
-numeric angles in radians. The result SHALL contain exactly
+`contours` array and optional `quality`. It SHALL support the shared phase
+and modulus selections and styles with independent `priority` and `fade`
+fields. Fading is configured only inside `style`. Numeric angles use radians.
+The result SHALL contain exactly
 `width × height × 3` raw RGB8 bytes in shared image order.
 
 #### Scenario: Empty options
@@ -35,10 +36,10 @@ numeric angles in radians. The result SHALL contain exactly
 - **WHEN** a caller uses `{"version":1,"contours":[]}` with the same inputs as `phase_rgb`
 - **THEN** both exports return identical bytes on that target
 
-#### Scenario: Combined preset with highlight
+#### Scenario: Combined preset with a styled unit contour
 
-- **WHEN** a caller supplies default phase and modulus selections followed by a highlighted unit level at 640 × 640
-- **THEN** Typst can decode 1,228,800 bytes directly as RGB8 with the unit level emphasised once
+- **WHEN** a caller supplies default phase and modulus selections plus a higher-priority unit level with `fade: false` at 640 × 640
+- **THEN** Typst can decode 1,228,800 bytes directly as RGB8 with the unit level drawn once in its requested style
 
 #### Scenario: Numerical isolation
 
@@ -48,11 +49,39 @@ numeric angles in radians. The result SHALL contain exactly
 
 ### Requirement: Typst portrait arguments
 
-The Typst helpers SHALL let callers construct ordinary and enhanced
-portraits, reusable contour selections and styles, and the combined
-preset. They SHALL accept Typst angle values for phase levels, offsets
-and bounds and preserve the interval span during conversion to radians.
-The standard and preview settings SHALL resolve as in the native CLI.
+Typst helpers SHALL support ordinary and enhanced portraits, reusable
+selections and styles, and the combined preset. The portrait helper SHALL
+expand `contours: auto` to that preset before encoding. Phase levels, offsets
+and bounds SHALL accept Typst angles and preserve the interval span in
+radians. Standard and preview settings SHALL resolve as in the native CLI.
+
+#### Scenario: Ordinary portrait by default
+
+- **WHEN** an author omits `contours` or passes `contours: ()`
+- **THEN** the helper requests an ordinary portrait
+
+#### Scenario: Combined preset shorthand
+
+- **WHEN** an author uses `contours: auto` or `contours: default-contours()`
+- **THEN** the plugin receives the same ordered array of default phase and modulus selections
+
+#### Scenario: Reusable style
+
+- **WHEN** an author passes `contour-style(priority: 1, fade: false)` to a phase selection and a modulus selection
+- **THEN** each selection carries `priority: 1` and `fade: false` inside its `style` map
+- **AND** neither setting changes the requested stroke width, colour or opacity
+
+#### Scenario: Signed style priority
+
+- **WHEN** an author uses `contour-style(priority: -1)` for a guide ray
+- **THEN** the plugin receives the integer −1 in the style's `priority` field
+- **AND** a style with omitted priority has the same precedence as `priority: 0`
+
+#### Scenario: Opting into fading through a style
+
+- **WHEN** an author applies `contour-style(fade: true)` to two phase selections and leaves the modulus selection unstyled
+- **THEN** both phase selections carry `fade: true` in their styles and the modulus selection retains full contrast
+- **AND** omitting `fade` from a style has the same effect as `fade: false`
 
 #### Scenario: Full turn survives conversion
 
@@ -63,6 +92,27 @@ The standard and preview settings SHALL resolve as in the native CLI.
 
 - **WHEN** a Typst author passes the bare number `90` as a phase offset to the helper
 - **THEN** the helper requests an angle such as `90deg` before calling the plugin
+
+### Requirement: Explicit contour levels in Typst
+
+Both contour constructors SHALL require an array whenever `levels` is
+supplied. They SHALL reject a scalar before calling the plugin and
+suggest a correction appropriate to the family.
+
+#### Scenario: One explicit level
+
+- **WHEN** an author uses `levels: (3deg,)` for phase or `levels: (3,)` for modulus
+- **THEN** each selection contains exactly one level
+
+#### Scenario: A number mistaken for a count
+
+- **WHEN** an author passes `levels: 3` to the phase constructor
+- **THEN** the error distinguishes `count: 3` from `levels: (3deg,)`
+
+#### Scenario: Missing array
+
+- **WHEN** an author passes `levels: 90deg` for phase or `levels: 1` for modulus
+- **THEN** the error suggests `levels: (90deg,)` or `levels: (1,)` respectively
 
 ### Requirement: Invalid configurable requests
 
